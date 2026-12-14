@@ -271,10 +271,11 @@ class Terminal:
         os.close(escravo)
         self.mestre, self.texto = mestre, ""
 
-    def esperar(self, palavra, segundos=20):
+    def esperar(self, palavra, segundos=20, *, ignorar_quebras=False):
         fim = time.time() + segundos
         while time.time() < fim:
-            if palavra in self.texto:
+            observado = "".join(self.texto.split()) if ignorar_quebras else self.texto
+            if palavra in observado:
                 return
             prontos, _, _ = select.select([self.mestre], [], [], 0.2)
             if prontos:
@@ -534,13 +535,13 @@ def test_navegacao_e_detalhes_em_janela_estreita(tmp_path, altura, largura):
     t.esperar("_R1.fq.gz")
     t.teclas("j", "?")
     t.esperar("Caminho completo")
-    t.esperar("prefixo_importante")
+    t.esperar("prefixo_importante", ignorar_quebras=True)
     t.teclas("\x1b", "\r")
     t.esperar("sem filtro de hospedeiro")
     t.esperar("? detalhes")
     t.texto = ""
     t.teclas("?")
-    t.esperar("prefixo_importante")
+    t.esperar("prefixo_importante", ignorar_quebras=True)
     t.teclas("\x1b", "\x1b", "q")
     assert t.fechar() == 0
 

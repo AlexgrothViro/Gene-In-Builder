@@ -26,11 +26,13 @@ def test_opcao_desconhecida_recusa():
 def test_atalho_windows_com_nome_simples_e_caminho_entre_aspas(tmp_path):
     # Executa o gerador sem acionar o instalador nem consultar a área de trabalho real.
     funcoes = SCRIPT.read_text().rsplit('\nmain "$@"', 1)[0]
+    assert funcoes != SCRIPT.read_text()
+    script = tmp_path / "gerar-atalho.sh"
+    script.write_text(funcoes + '\nWSL_DISTRO_NAME="$1" atalho_windows "/pasta teste/abrir-tela" "$2"\n')
     destino = tmp_path / "Área de Trabalho"
     destino.mkdir()
     bat = destino / "Gene-In Builder.bat"
     for nome, selecao in [("Ubuntu-24.04", "-d Ubuntu-24.04 "), ("Meu Ubuntu", '-d "Meu Ubuntu" '), ("", "")]:
-        subprocess.run(["bash", "-c", funcoes + '\nWSL_DISTRO_NAME="$1" atalho_windows "/pasta teste/abrir-tela" "$2"',
-                        str(SCRIPT), nome, str(destino)], check=True)
+        subprocess.run(["bash", str(script), nome, str(destino)], check=True)
         assert bat.read_bytes() == (b'@echo off\r\n"%SystemRoot%\\System32\\wsl.exe" ' + selecao.encode()
                                     + b'-e "/pasta teste/abrir-tela"\r\n')
