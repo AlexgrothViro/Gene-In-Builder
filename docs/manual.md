@@ -29,7 +29,8 @@ mudanças de cada versão, no [CHANGELOG](../CHANGELOG.md). Os comandos têm aju
 ## Instalação
 
 ```bash
-git clone https://github.com/AlexgrothViro/genein-builder.git
+cd ~
+git clone --branch genein-builder-1.1.1 https://github.com/AlexgrothViro/Gene-In-Builder.git genein-builder
 cd genein-builder
 ./instalar.sh
 ```

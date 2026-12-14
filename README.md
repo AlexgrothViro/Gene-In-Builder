@@ -1,6 +1,6 @@
 # Gene-In Builder
 
-[![CI](https://github.com/AlexgrothViro/genein-builder/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexgrothViro/genein-builder/actions/workflows/ci.yml)
+[![CI](https://github.com/AlexgrothViro/Gene-In-Builder/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexgrothViro/Gene-In-Builder/actions/workflows/ci.yml)
 ![versão 1.1.1](https://img.shields.io/badge/vers%C3%A3o-1.1.1-blue)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Linux | WSL2](https://img.shields.io/badge/plataforma-Linux%20%7C%20WSL2-lightgrey)
@@ -60,17 +60,16 @@ filtra qualidade; faça isso antes, com o fastp, por exemplo.
 Nunca usou terminal, ou o computador não tem nada instalado (nem WSL, nem conda)? Siga o
 [passo a passo de instalação](INSTALACAO.md).
 
-Linux x86_64 ou Windows com WSL2:
+Execute os comandos abaixo no terminal do Linux x86_64 ou do Ubuntu no WSL2.
 
 ```bash
-git clone https://github.com/AlexgrothViro/genein-builder.git
+cd ~
+git clone --branch genein-builder-1.1.1 https://github.com/AlexgrothViro/Gene-In-Builder.git genein-builder
 cd genein-builder
 ./instalar.sh
 ```
 
-Enquanto o repositório for privado, o `git clone` só funciona depois de entrar no GitHub com uma
-conta que tenha acesso (`gh auth login`, escolhendo HTTPS e autenticando o Git). Sem isso, o `git clone`
-pede usuário e senha, e o GitHub não aceita senha.
+O repositório é público. Você pode baixar o Builder sem conta no GitHub.
 
 O `instalar.sh` não pede senha de administrador nem exige conda. Ele baixa o minimap2 2.28 e o MEGAHIT 1.2.9 oficiais,
 conferidos pelo SHA-256, ou usa o conda, se você já tiver. Depois cria o comando `genein-builder` e roda
@@ -78,11 +77,14 @@ conferidos pelo SHA-256, ou usa o conda, se você já tiver. Depois cria o coman
 
 Requisitos e outros caminhos de instalação estão no [manual](docs/manual.md#requisitos).
 
+Se o instalador pedir para atualizar o `~/.bashrc`, aperte **Enter**. Abra outro terminal e rode
+`genein-builder --version`. A versão esperada é `genein-builder 1.1.1`.
+
 ### Uso rápido
 
 ```bash
 # exemplo que vem no repositório (PCV2, 59 pares)
-genein-builder run -1 exemplos/pcv2_pequeno/R1.fq.gz -2 exemplos/pcv2_pequeno/R2.fq.gz -o /tmp/exemplo_saida
+genein-builder run -1 ~/genein-builder/exemplos/pcv2_pequeno/R1.fq.gz -2 ~/genein-builder/exemplos/pcv2_pequeno/R2.fq.gz -o /tmp/exemplo_saida
 
 # sua amostra, com o genoma do hospedeiro baixado do NCBI
 genein-builder catalogo porco -t 4
@@ -173,14 +175,14 @@ filter by quality either; do that first, with fastp for example.
 
 ### Installation
 
-If you prefer a step-by-step guide from scratch (WSL2, conda, GitHub login), see
-[INSTALACAO.md](INSTALACAO.md) (in Portuguese). While the repository is private, run `gh auth login`
-(HTTPS, authenticating Git) before `git clone`.
+See the [step-by-step installation guide](INSTALACAO.md) (in Portuguese) for help setting up WSL2.
+You can download the public release without a GitHub account.
 
-Linux x86_64 or Windows with WSL2:
+Run these commands in a Linux x86_64 terminal or in Ubuntu on WSL2.
 
 ```bash
-git clone https://github.com/AlexgrothViro/genein-builder.git
+cd ~
+git clone --branch genein-builder-1.1.1 https://github.com/AlexgrothViro/Gene-In-Builder.git genein-builder
 cd genein-builder
 ./instalar.sh
 ```
@@ -189,11 +191,14 @@ The installer needs neither administrator rights nor conda. It downloads the off
 binaries, checked by SHA-256, or uses conda if you already have it. It then creates the `genein-builder` command and
 runs `genein-builder conferir` to check the setup.
 
+If the installer asks to update `~/.bashrc`, press **Enter**. Open a new terminal and run
+`genein-builder --version`. You should see `genein-builder 1.1.1`.
+
 ### Quick start
 
 ```bash
 # bundled example (PCV2, 59 pairs)
-genein-builder run -1 exemplos/pcv2_pequeno/R1.fq.gz -2 exemplos/pcv2_pequeno/R2.fq.gz -o /tmp/example_out
+genein-builder run -1 ~/genein-builder/exemplos/pcv2_pequeno/R1.fq.gz -2 ~/genein-builder/exemplos/pcv2_pequeno/R2.fq.gz -o /tmp/example_out
 
 # your sample, with the host genome from NCBI
 genein-builder catalogo porco -t 4

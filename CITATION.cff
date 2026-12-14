@@ -9,7 +9,7 @@ authors:
 version: 1.1.1
 date-released: 2026-12-10
 license: MIT
-repository-code: "https://github.com/AlexgrothViro/genein-builder"
+repository-code: "https://github.com/AlexgrothViro/Gene-In-Builder"
 abstract: "Takes paired Illumina reads, removes host and contaminant pairs with minimap2 2.28, assembles the rest with MEGAHIT 1.2.9, and delivers contigs, short fragments and unassembled pairs with a closed accounting of every pair. It does not identify viruses or make diagnoses. Validated on simulated data only."
 keywords:
   - bioinformatics

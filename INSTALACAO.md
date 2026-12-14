@@ -33,38 +33,28 @@ Memória: o Ubuntu do WSL recebe metade da RAM do Windows. Para o exemplo deste 
 ## 2. Programas básicos do Linux
 
 ```bash
-sudo apt update && sudo apt install -y git curl gh
+sudo apt update && sudo apt install -y git curl
 ```
 
 Ele pede a senha do Linux do passo 1. O Python que o Builder usa já vem no Ubuntu.
 
-## 3. Entrar no GitHub (enquanto o repositório for privado)
+## 3. Encontrar o Builder no GitHub
 
-Se o repositório `AlexgrothViro/genein-builder` estiver público, pule este passo.
-
-```bash
-gh auth login
-```
-
-Responda com as setas e **Enter**:
-
-- `Where do you use GitHub?` → **GitHub.com**
-- `What is your preferred protocol for Git operations?` → **HTTPS**
-- `Authenticate Git with your GitHub credentials?` → **Yes**
-- `How would you like to authenticate GitHub CLI?` → **Login with a web browser**
-
-Ele mostra um código de 8 letras. Aperte **Enter**; se o navegador não abrir, abra no Windows o
-endereço <https://github.com/login/device>, entre na sua conta do GitHub e digite o código. A conta
-precisa ter acesso ao repositório.
+Abra [AlexgrothViro/Gene-In-Builder](https://github.com/AlexgrothViro/Gene-In-Builder) no navegador.
+O repositório é público. Você pode baixar o Builder pelo terminal sem conta no GitHub e sem instalar a CLI do GitHub.
+Se já está lendo este guia, vá direto ao passo 4.
 
 ## 4. Baixar e instalar o Builder
 
 ```bash
 cd ~
-git clone --branch genein-builder-1.1.1 https://github.com/AlexgrothViro/genein-builder.git
+git clone --branch genein-builder-1.1.1 https://github.com/AlexgrothViro/Gene-In-Builder.git genein-builder
 cd genein-builder
 ./instalar.sh
 ```
+
+Ao baixar uma versão específica, o Git pode mostrar `detached HEAD`. Isso é esperado. Continue com a instalação.
+Se preferir instalar sem criar atalhos, use `./instalar.sh --sem-atalho` no lugar de `./instalar.sh`.
 
 O `./instalar.sh` não pede senha. Ele:
 
@@ -171,8 +161,8 @@ Neste caminho, rode `conda activate genein-builder` toda vez que abrir o Ubuntu 
 | O que aparece | O que fazer |
 |---|---|
 | `wsl` não é reconhecido, ou erro de virtualização | Atualize o Windows. Se persistir, ative a virtualização na BIOS do computador. |
-| `Username for 'https://github.com'` | Falta o passo 3, ou a conta não tem acesso ao repositório. |
-| `Remote branch genein-builder-1.1.1 not found` | A versão ainda não foi publicada no GitHub. Avise quem mantém o programa. |
+| `Username for 'https://github.com'` | Cancele com **Ctrl+C** e copie o comando completo do passo 4. Confira se o endereço termina em `/Gene-In-Builder.git`, com dois hífens. O download é público. |
+| `Remote branch genein-builder-1.1.1 not found` | Confira o nome da versão na [lista de releases](https://github.com/AlexgrothViro/Gene-In-Builder/releases) e copie novamente o comando do passo 4. |
 | `genein-builder: command not found` | Feche e abra o Ubuntu (o `~/.bashrc` só vale em janela nova). Se respondeu "não" à pergunta do `~/.bashrc`, rode `./instalar.sh` de novo e aperte Enter. No caminho do conda à mão: `conda activate genein-builder`. |
 | `[falta]` no fim do `./instalar.sh` | Rode de novo; ele diz o que falta. Sem internet, os downloads falham. |
 | `o montador (MEGAHIT) não aceita com segurança estes caracteres` | Espaço ou acento no caminho. A mensagem diz qual pasta e qual arquivo: mova os arquivos para uma pasta como `~/amostras`, renomeie a pasta ou renomeie o arquivo. |
