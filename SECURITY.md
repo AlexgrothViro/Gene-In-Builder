@@ -1,21 +1,19 @@
-# Security policy
+# Política de segurança
 
-## Reporting a vulnerability
+## Comunicação de vulnerabilidades
 
-Please do **not** open a public issue for a security problem. Use GitHub's private reporting instead: on the repository page, open **Security → Report a vulnerability**. You will get an answer there; please allow up to 14 days.
+Utilize o canal de contato privado indicado no [perfil do mantenedor](https://github.com/AlexgrothViro). Se a opção **Security → Report a vulnerability** estiver disponível no repositório, ela também permite um relato privado. Evite divulgar detalhes técnicos em issues públicas.
 
-Useful details: the version or commit (`genein-builder --version`), the operating system (Linux, or Windows with WSL2), how to reproduce the problem, and what an attacker could do with it.
+Informe a versão ou o commit, a plataforma, o impacto observado e as condições de reprodução. Remova dados pessoais, identificadores de amostras e credenciais. O prazo previsto para resposta inicial é de até 14 dias.
 
-## Scope
+## Escopo
 
-Gene-In Builder runs locally, without a server. `run`, `lote` and `indice` do not use the network. Two parts do: `genein-builder catalogo` (and `indice --preservar-refseq`) download genomes from the NCBI FTP server, and `instalar.sh` downloads minimap2, MEGAHIT and, if asked, Miniforge from GitHub. Downloads go over HTTPS only (redirects to another origin or to plain http are refused), have a size ceiling and are checked: the installer's files and UniVec_Core against SHA-256 values fixed in the code, the curated mitochondria (embedded in the package) against an MD5 of the sequence, and NCBI genomes against the `md5checksums.txt` published in the same NCBI folder. That last check detects a corrupted or truncated download, not a tampered server. Reports about the command line, the handling of input files (FASTQ, FASTA, indexes), the downloads and the writing of the output folder are in scope. Scientific limitations (for example sensitivity on real samples) are not security issues; please open a normal issue for them.
+O Builder é executado localmente. O instalador utiliza a rede para obter dependências. O catálogo e as opções que solicitam referências remotas também podem efetuar downloads. A verificação das somas de integridade identifica arquivos corrompidos. Uma soma fornecida pela mesma origem do arquivo não estabelece autenticidade de forma independente.
 
-## Supported versions
+A política abrange a instalação, o processamento de arquivos, o acesso à rede e a gravação dos resultados. Apenas a versão estável mais recente recebe correções de segurança. Para questões sobre interpretação científica, consulte as [limitações](docs/manual.md#limitações).
 
-Only the latest release receives security fixes.
+## English
 
----
+Please report vulnerabilities privately using the contact listed on the [maintainer’s profile](https://github.com/AlexgrothViro) or GitHub’s **Report a vulnerability** option when available. Include the version, platform, impact and reproduction conditions. Remove personal information, sample identifiers and credentials. Allow up to 14 days for an initial response.
 
-# Política de segurança (PT)
-
-O `catalogo` e o `instalar.sh` usam a rede (só HTTPS, com teto de tamanho e checksum; o md5 dos genomas vem do próprio NCBI e protege contra download corrompido, não contra servidor adulterado); `run`, `lote` e `indice` não usam. Não abra uma issue pública para um problema de segurança. Use o relato privado do GitHub: na página do repositório, **Security → Report a vulnerability**. Informe a versão ou o commit (`genein-builder --version`), o sistema (Linux ou Windows com WSL2), como reproduzir e o que um atacante conseguiria fazer. Só a release mais recente recebe correções de segurança.
+The software runs locally. The installer and remote reference retrieval require network access. Checksums detect corruption. Checksums obtained from the same source as a file cannot independently establish authenticity. Only the latest stable release receives security fixes.

@@ -1,169 +1,159 @@
-# Instalação passo a passo (computador sem nada instalado)
+# Instalação do Gene-In Builder 1.1.2
 
-Este guia é para quem nunca usou terminal. Siga os passos na ordem. Tudo o que está em caixa cinza
-é um comando: copie, cole no terminal e aperte **Enter**. Espere terminar (o cursor volta a
-piscar numa linha nova) antes de colar o próximo.
+[Requisitos](#requisitos) · [Windows](#windows-com-wsl2) · [Git](#instalação-com-git) · [Arquivo compactado](#instalação-sem-git) · [Verificação](#verificação-funcional) · [Atualização](#atualização) · [Problemas comuns](#problemas-comuns)
 
-O caminho simples é o do **passo 4**: o `./instalar.sh` baixa o que falta, cria o comando
-`genein-builder` e um atalho de dois cliques. Não precisa instalar o conda nem ativar nada depois.
-Se o computador já tem Linux (Ubuntu), pule para o **passo 2**.
+O Builder funciona de forma independente. Para importar resultados no Motor 2.1.0 ou usar o Desktop 0.2.0, mantenha a versão 1.1.1. Consulte a [matriz de compatibilidade](README.md#compatibilidade).
 
-## 1. Windows: instalar o Linux (WSL2)
+## Requisitos
 
-O Builder só roda em Linux. No Windows 10 ou 11, o WSL2 instala um Ubuntu dentro do Windows.
+- Linux x86_64 ou Ubuntu no WSL2, em computador com arquitetura x86_64.
+- Acesso à internet para baixar o software e as dependências. O repositório é público e dispensa autenticação.
+- Python 3.11 ou superior para instalação sem Conda. O instalador também reconhece Mamba ou Conda.
+- Diretório de trabalho no sistema de arquivos do Linux. Utilize caminhos sem espaços ou acentos para os dados de processamento e resultados.
 
-1. Clique no menu Iniciar, digite **PowerShell**, clique com o botão direito em
-   **Windows PowerShell** e escolha **Executar como administrador**.
-2. Cole:
+## Windows com WSL2
 
-   ```powershell
-   wsl --install -d Ubuntu
-   ```
+No **Prompt de Comando (CMD)** ou **PowerShell**, consulte as distribuições instaladas.
 
-3. Quando terminar, **reinicie o computador**.
-4. Depois de reiniciar, abra **Ubuntu** pelo menu Iniciar (pode abrir sozinho). Na primeira vez
-   ele pede um nome de usuário e uma senha para o Linux. Escolha um nome **sem acento e sem espaço**
-   (o montador não aceita acento no caminho das pastas). Ao digitar a senha, nada aparece na tela:
-   é normal. Guarde essa senha (o `sudo` pede ela).
-
-Daqui em diante, **todos os comandos são colados na janela do Ubuntu**, não no PowerShell.
-
-Memória: o Ubuntu do WSL recebe metade da RAM do Windows. Para o exemplo deste guia isso basta.
-
-## 2. Programas básicos do Linux
-
-```bash
-sudo apt update && sudo apt install -y git curl
+```powershell
+wsl --list --verbose
 ```
 
-Ele pede a senha do Linux do passo 1. O Python que o Builder usa já vem no Ubuntu.
+Se houver uma distribuição Ubuntu com `VERSION 2`, abra-a pelo menu Iniciar. Também é possível executar `wsl -d Ubuntu-24.04`, substituindo `Ubuntu-24.04` pelo nome listado. Use uma distribuição própria, independente das distribuições internas do Gene-In Desktop.
 
-## 3. Encontrar o Builder no GitHub
+Caso o Ubuntu ainda não esteja instalado, execute o comando abaixo no PowerShell como administrador. Reinicie o computador se solicitado e conclua a criação da conta Linux.
 
-Abra [AlexgrothViro/Gene-In-Builder](https://github.com/AlexgrothViro/Gene-In-Builder) no navegador.
-O repositório é público. Você pode baixar o Builder pelo terminal sem conta no GitHub e sem instalar a CLI do GitHub.
-Se já está lendo este guia, vá direto ao passo 4.
+```powershell
+wsl --install -d Ubuntu
+```
 
-## 4. Baixar e instalar o Builder
+**A partir deste ponto, execute os comandos no Ubuntu ou no Linux.** Os prefixos `C:\Users\Nome>` e `PS C:\Users\Nome>` indicam terminais do Windows. O instalador `./instalar.sh` requer Bash.
+
+No Ubuntu, instale os utilitários ausentes, se necessário.
+
+```bash
+sudo apt update
+sudo apt install -y git curl
+```
+
+Escolha **um** dos métodos de instalação abaixo. A instalação atualiza o comando do usuário e pode substituir o atalho anterior. Para preservar uma instalação existente, utilize outro perfil Linux e a opção `--sem-atalho`.
+
+## Instalação com Git
+
+Em uma instalação nova, execute cada comando após a conclusão do anterior.
 
 ```bash
 cd ~
-git clone --branch genein-builder-1.1.1 https://github.com/AlexgrothViro/Gene-In-Builder.git genein-builder
+git clone --branch genein-builder-1.1.2 https://github.com/AlexgrothViro/Gene-In-Builder.git genein-builder
 cd genein-builder
 ./instalar.sh
 ```
 
-Ao baixar uma versão específica, o Git pode mostrar `detached HEAD`. Isso é esperado. Continue com a instalação.
-Se preferir instalar sem criar atalhos, use `./instalar.sh --sem-atalho` no lugar de `./instalar.sh`.
+A mensagem `detached HEAD` é esperada ao selecionar uma tag específica. Mantenha o diretório do projeto após a instalação. Prossiga para [verificação funcional](#verificação-funcional).
 
-O `./instalar.sh` não pede senha. Ele:
+## Instalação sem Git
 
-- baixa o minimap2 2.28 e o MEGAHIT 1.2.9 oficiais (cerca de 11 MB) e confere cada arquivo pelo SHA-256;
-  se o computador já tem conda, usa o conda no lugar;
-- cria o comando `genein-builder`;
-- se perguntar `Acrescentar uma linha no ~/.bashrc para isso?`, aperte **Enter** (sim), para o comando
-  funcionar em toda janela nova do Ubuntu;
-- cria o atalho **Gene-In Builder**: no Windows, o arquivo `Gene-In Builder.bat` na Área de Trabalho;
-  no Linux com área de trabalho, no menu de aplicativos;
-- no fim, roda `genein-builder conferir`, que deve mostrar `[ok]` no minimap2 e no MEGAHIT.
+Na [página da versão 1.1.2](https://github.com/AlexgrothViro/Gene-In-Builder/releases/tag/genein-builder-1.1.2), baixe os dois arquivos da distribuição para a mesma pasta.
 
-**Feche a janela do Ubuntu e abra de novo.** Depois confira:
+- [Gene-In-Builder-1.1.2.tar.gz](https://github.com/AlexgrothViro/Gene-In-Builder/releases/download/genein-builder-1.1.2/Gene-In-Builder-1.1.2.tar.gz)
+- [SHA256SUMS.txt](https://github.com/AlexgrothViro/Gene-In-Builder/releases/download/genein-builder-1.1.2/SHA256SUMS.txt)
+
+Os arquivos automáticos `Source code` do GitHub têm nomes e estrutura de diretório diferentes. Use o pacote indicado acima para os comandos a seguir.
+
+**Windows com WSL2.** No Ubuntu, execute a linha abaixo.
+
+```bash
+read -r -p 'Caminho do arquivo no Windows: ' arquivo
+```
+
+No Explorador de Arquivos, selecione o arquivo `.tar.gz` e use **Copiar como caminho**. No Windows 10, mantenha Shift pressionado ao clicar com o botão direito. Retorne ao Ubuntu, cole o caminho com ou sem aspas e pressione Enter. Converta o caminho para o formato do WSL.
+
+```bash
+pacote=$(wslpath -u "${arquivo//\"/}")
+```
+
+**Linux nativo.** Defina o caminho do pacote conforme a pasta de download.
+
+```bash
+pacote="$HOME/Downloads/Gene-In-Builder-1.1.2.tar.gz"
+```
+
+**Em ambos os sistemas**, verifique a integridade e extraia o conteúdo em uma pasta nova. O bloco interrompe a sequência se uma verificação falhar ou se a pasta de destino já existir.
+
+```bash
+destino="$HOME/builder-1.1.2"
+test "$(basename "$pacote")" = Gene-In-Builder-1.1.2.tar.gz &&
+  (cd "$(dirname "$pacote")" && sha256sum -c SHA256SUMS.txt) &&
+  mkdir "$destino" &&
+  tar -xzf "$pacote" -C "$destino" &&
+  cd "$destino/genein-builder" &&
+  test -x ./instalar.sh && echo 'Pasta pronta para instalar.'
+```
+
+Após a mensagem `Pasta pronta para instalar.`, execute `./instalar.sh` no mesmo terminal. Mantenha a pasta extraída. Para rastreabilidade, guarde a soma SHA-256 com o registro da análise.
+
+## Opções do instalador
+
+| Comando | Comportamento |
+|---|---|
+| `./instalar.sh` | Detecta Mamba ou Conda. Na ausência de ambos, utiliza Python compatível ou solicita confirmação para instalar o Miniforge. |
+| `./instalar.sh --sem-conda` | Utiliza o Python do sistema e verifica o SHA-256 dos executáveis externos. |
+| `./instalar.sh --conda` | Cria ou reutiliza o ambiente `genein-builder`. |
+| `./instalar.sh --sem-atalho` | Instala o comando sem criar atalhos. |
+
+O instalador cria `~/.local/bin/genein-builder`. Se o diretório ainda não estiver no `PATH`, confirme a alteração de `~/.bashrc` com Enter. No WSL2, o atalho `Gene-In Builder.bat` abre o menu na distribuição utilizada durante a instalação.
+
+Para instalação manual em um ambiente Conda já criado com `environment.yml`, execute `conda activate genein-builder` e `python -m pip install --no-build-isolation --no-deps -e .` na pasta do projeto. Nesse modo, ative o ambiente em cada nova sessão.
+
+## Verificação funcional
+
+Abra um novo terminal Linux.
 
 ```bash
 genein-builder --version
+genein-builder conferir
+genein-builder tela
 ```
 
-Deve mostrar `genein-builder 1.1.1`.
+Confirme `genein-builder 1.1.2`, minimap2 2.28 e MEGAHIT 1.2.9. Para encerrar o menu principal, pressione Esc ou `q`.
 
-Use sempre a pasta do Linux (`~`), não `/mnt/c/...`: o disco do Windows visto pelo WSL é bem mais
-lento.
+O [exemplo distribuído](docs/manual.md#exemplo-de-verificação) utiliza dados simulados. Para executá-lo, abra `~/genein-builder` na instalação por Git ou `~/builder-1.1.2/genein-builder` na instalação por arquivo. O resultado de referência contém 59 pares de entrada, 14 contigs e 10 fragmentos curtos. Essa conferência avalia o funcionamento do programa.
 
-## 5. Testar com o exemplo
+### Arquivos do Windows
 
-```bash
-genein-builder run -1 ~/genein-builder/exemplos/pcv2_pequeno/R1.fq.gz -2 ~/genein-builder/exemplos/pcv2_pequeno/R2.fq.gz -o ~/teste_exemplo
-```
-
-Deve terminar com `Pronto (STATUS: ok)`, 14 contigs, 10 fragmentos curtos e 59 pares de entrada.
-Para ler o resumo:
-
-```bash
-cat ~/teste_exemplo/RESUMO.txt
-```
-
-Para ver os arquivos no Explorador do Windows:
-
-```bash
-explorer.exe ~/teste_exemplo
-```
-
-## Toda vez que for usar
-
-- **Windows:** dois cliques em **Gene-In Builder** na Área de Trabalho. Abre os menus (`tela`).
-- **Ou**, numa janela do Ubuntu: `genein-builder tela` (menus) ou os comandos do [manual](docs/manual.md).
-
-Não precisa ativar nada antes.
-
-Seus FASTQ do Windows ficam em `/mnt/c/Users/<seu usuário do Windows>/...`. Copie para o Linux
-antes de rodar, por exemplo:
+No Ubuntu, `C:\Users\Maria\Downloads` corresponde a `/mnt/c/Users/Maria/Downloads`. Adapte o nome de usuário. Para copiar arquivos para o sistema de arquivos do Linux, utilize uma pasta de destino sem dados homônimos.
 
 ```bash
 mkdir -p ~/amostras
 cp /mnt/c/Users/Maria/Downloads/*.fq.gz ~/amostras/
 ```
 
-Se o caminho do Windows tiver espaço ou acento, ponha-o entre aspas e deixe o `*` fora delas, por exemplo
-`cp "/mnt/c/Users/Maria/Área de Trabalho/Amostras João/"*.fq.gz ~/amostras/`. Os nomes de pastas e
-arquivos não podem ter espaço nem acento: o MEGAHIT recusa. A `tela` avisa já na escolha do arquivo ou da
-pasta, e o `lote --listar` também; mova os arquivos para uma pasta como `~/amostras` ou renomeie a pasta
-(`Amostras João` → `Amostras_Joao`).
+Quando a origem contiver espaços, use aspas ao redor do diretório, como em `"/mnt/c/Users/Maria/Área de Trabalho/"*.fq.gz`. Os nomes dos arquivos de processamento também devem atender às restrições descritas no [manual](docs/manual.md#erros-comuns).
 
-## Atualizar para uma versão nova
+## Atualização
+
+Em uma cópia Git, verifique se há alterações locais com `git status`. Preserve essas alterações antes de selecionar a tag. Se a instalação anterior utilizou um arquivo compactado, extraia a versão nova em outro diretório.
 
 ```bash
 cd ~/genein-builder
 git fetch --tags
-git checkout genein-builder-X.Y.Z
+git checkout genein-builder-1.1.2
 ./instalar.sh
 genein-builder --version
 ```
 
-Troque `X.Y.Z` pela versão nova.
-
-## Alternativa: conda à mão
-
-Só para quem prefere o conda ou já o usa. O `./instalar.sh --conda` faz isto sozinho (instala o
-Miniforge em `~/miniforge3` se faltar, depois de perguntar). À mão:
-
-```bash
-cd ~
-curl -L -O https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh
-bash Miniforge3-Linux-x86_64.sh -b
-~/miniforge3/bin/conda init bash
-```
-
-Feche e abra o Ubuntu (o começo da linha passa a mostrar `(base)`). Depois, na pasta do Builder:
-
-```bash
-cd ~/genein-builder
-conda env create -f environment.yml
-conda activate genein-builder
-python -m pip install -e .
-genein-builder --version
-pytest -q
-```
-
-Neste caminho, rode `conda activate genein-builder` toda vez que abrir o Ubuntu (sem isso aparece
-`genein-builder: command not found`). O `pytest -q` (opcional) deve terminar com `passed` e nenhum `failed`.
+Execute o instalador na distribuição Ubuntu que deverá abrir o atalho. A atualização independente não modifica o Builder incorporado ao Desktop.
 
 ## Problemas comuns
 
-| O que aparece | O que fazer |
+| Mensagem ou sintoma | Ação |
 |---|---|
-| `wsl` não é reconhecido, ou erro de virtualização | Atualize o Windows. Se persistir, ative a virtualização na BIOS do computador. |
-| `Username for 'https://github.com'` | Cancele com **Ctrl+C** e copie o comando completo do passo 4. Confira se o endereço termina em `/Gene-In-Builder.git`, com dois hífens. O download é público. |
-| `Remote branch genein-builder-1.1.1 not found` | Confira o nome da versão na [lista de releases](https://github.com/AlexgrothViro/Gene-In-Builder/releases) e copie novamente o comando do passo 4. |
-| `genein-builder: command not found` | Feche e abra o Ubuntu (o `~/.bashrc` só vale em janela nova). Se respondeu "não" à pergunta do `~/.bashrc`, rode `./instalar.sh` de novo e aperte Enter. No caminho do conda à mão: `conda activate genein-builder`. |
-| `[falta]` no fim do `./instalar.sh` | Rode de novo; ele diz o que falta. Sem internet, os downloads falham. |
-| `o montador (MEGAHIT) não aceita com segurança estes caracteres` | Espaço ou acento no caminho. A mensagem diz qual pasta e qual arquivo: mova os arquivos para uma pasta como `~/amostras`, renomeie a pasta ou renomeie o arquivo. |
-| Outros erros do `run` | Veja a tabela de erros do [manual](docs/manual.md#erros-comuns). |
+| `'.' não é reconhecido` ou falha em `cd ~` | Abra o Ubuntu pelo menu Iniciar e utilize o terminal Linux. |
+| `WSL_E_DISTRO_NOT_FOUND` | Verifique `wsl --list --verbose` no Windows. Recrie o atalho com o instalador 1.1.2 na distribuição correta. |
+| Solicitação de credenciais do GitHub | Interrompa o comando e confira o endereço público `AlexgrothViro/Gene-In-Builder`. |
+| Falha no SHA-256 | Interrompa a instalação. Baixe novamente o pacote e a soma da mesma versão. |
+| `genein-builder: command not found` | Abra uma nova sessão. Confira se `~/.local/bin` está no `PATH`. |
+| `[falta]` na conferência | Verifique a conexão e a instalação das versões exigidas. Execute novamente `genein-builder conferir`. |
+| Caminho incompatível | Utilize letras sem acentos, números e os caracteres `/ . _ + -`. |
+
+Consulte também o [manual técnico](docs/manual.md) e a [política de segurança](SECURITY.md).

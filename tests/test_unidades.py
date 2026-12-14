@@ -500,7 +500,7 @@ def test_contrato_builder_adapter_todos_status(tmp_path, monkeypatch):
     man_ok = builder_adapter.read_manifest(s_ok / "manifesto_execucao.json")
     assert man_ok["status"] == "ok" and man_ok["status"] in builder_adapter.STATUS_CODE_0
     fasta_ok, counts_ok = builder_adapter.convert_builder_products(s_ok / "contigs.fasta", s_ok / "fragmentos", k="NA")
-    assert counts_ok == {"contigs": 1, "fragments": 2, "dropped_lt20": 0} and "contig_1" in fasta_ok
+    assert counts_ok == {"contigs": 1, "fragments": 1, "dropped_lt20": 0, "restricted_excluded": 1} and "contig_1" in fasta_ok
 
     # 2. Status 'so_fragmentos'
     s_frag, _, _ = _rodar_pipeline_mock(
@@ -513,7 +513,7 @@ def test_contrato_builder_adapter_todos_status(tmp_path, monkeypatch):
     fasta_frag, counts_frag = builder_adapter.convert_builder_products(
         s_frag / "contigs.fasta", s_frag / "fragmentos", k="NA"
     )
-    assert counts_frag == {"contigs": 0, "fragments": 2, "dropped_lt20": 0} and "contig_1" in fasta_frag
+    assert counts_frag == {"contigs": 0, "fragments": 1, "dropped_lt20": 0, "restricted_excluded": 1} and "contig_1" in fasta_frag
 
     # 3. Status 'sem_registros'
     s_vazio, _, _ = _rodar_pipeline_mock(tmp_path, monkeypatch, "", "s_vazio")
@@ -523,8 +523,9 @@ def test_contrato_builder_adapter_todos_status(tmp_path, monkeypatch):
     fasta_vazio, counts_vazio = builder_adapter.convert_builder_products(
         s_vazio / "contigs.fasta", s_vazio / "fragmentos", k="NA"
     )
-    assert fasta_vazio == "" and counts_vazio == {"contigs": 0, "fragments": 0, "dropped_lt20": 0}
-    # Regra do adaptador atual: sem_registros só é aceito em run_builder quando returncode == 3 (STATUS_CODE_3)
+    assert fasta_vazio == "" and counts_vazio == {"contigs": 0, "fragments": 0, "dropped_lt20": 0, "restricted_excluded": 0}
+    # A versão moderna conclui com código zero. A compatibilidade com a saída antiga permanece.
+    assert man_vazio["status"] in builder_adapter.STATUS_CODE_0_MODERN
     assert man_vazio["status"] in builder_adapter.STATUS_CODE_3
 
 
@@ -659,7 +660,7 @@ def test_resumo_txt_nao_inventa_porcentagem_sem_a_contagem_de_bases():
     del le["bases_filtradas"]
     texto = resumo.texto(_resumo_minimo(le, _fragmentos(70, 21000)))
     assert "MATERIAL PRODUZIDO" in texto
-    assert "a montagem recebeu" not in texto
+    assert "razão de bases" not in texto
 
 
 def test_resumo_txt_so_explica_a_duplicacao_quando_ha_leitura_nao_montada():
@@ -811,7 +812,7 @@ def test_limpar_intermediarios_sem_pasta_nao_faz_nada(tmp_path):
     assert montagem.limpar_intermediarios(tmp_path / "nao_existe") is None
 
 
-# ---------------------------------------------------------------- portão de memória da montagem: opção de ignorar
+# ---------------------------------------------------------------- verificação de memória da montagem: opção de ignorar
 
 def _executar_sem_memoria(tmp_path, monkeypatch, **opcoes):
     monkeypatch.setattr(pipeline.memoria, "disponivel", lambda: len(MMI_SR))  # só o índice falso cabe
@@ -876,9 +877,9 @@ def test_resumo_e_manifesto_registram_recursos_e_restritos(tmp_path, monkeypatch
     assert "pico_maior_processo_externo_kb" not in m
     assert "pico_kb_ferramentas" not in r
     texto = (saida / "RESUMO.txt").read_text()
-    for trecho in ("RECURSOS: previsto e observado", "disco previsto antes de começar", "o pico real pode ter sido maior",
-                   "modelo calibrado: sobrecarga fixa + bytes por base", "não some um ao outro",
-                   "portão de memória do filtro: NÃO APLICADO (sem filtro)", "portão de memória da montagem: passou"):
+    for trecho in ("RECURSOS: previsto e observado", "disco previsto antes da execução", "o pico real pode ter sido maior",
+                   "modelo calibrado: sobrecarga fixa + bytes por base", "não devem ser somados",
+                   "verificação de memória do filtro: NÃO APLICADO (sem filtro)", "verificação de memória da montagem: passou"):
         assert trecho in texto
 
 
@@ -901,11 +902,11 @@ def test_resumo_separa_o_pico_do_megahit_do_pico_do_minimap2():
                             portao_montagem=dict(estado="sem_medida")))
     texto = "\n".join(resumo._recursos(rec))
     assert "memória observada, megahit: 2,0 GB" in texto and "memória observada, minimap2: 13,3 GB" in texto
-    assert "a do megahit é a que se compara" in texto
+    assert "compare o pico do MEGAHIT" in texto
     rec["memoria"]["pico_por_ferramenta_kb"] = dict(minimap2=13_000_000)     # o filtro removeu tudo: sem montagem
-    assert "a do megahit" not in "\n".join(resumo._recursos(rec))
+    assert "compare o pico do MEGAHIT" not in "\n".join(resumo._recursos(rec))
     rec["memoria"]["pico_por_ferramenta_kb"] = {}
-    assert "programas externos: nenhum rodou" in "\n".join(resumo._recursos(rec))
+    assert "programas externos: nenhuma medição registrada" in "\n".join(resumo._recursos(rec))
 
 
 @pytest.mark.parametrize("alvo", ["resumo", "manifesto"])
@@ -959,7 +960,7 @@ def test_resumo_txt_conferencia_soma_pares_e_registros():
     texto = resumo.texto(r)
     assert "pares: 100 de entrada = 40 removidos pelo filtro + 40 montados + 20 não montados" in texto
     assert "registros do MEGAHIT: 10 = 7 em fragmentos.fasta + 3 em fragmentos_restritos.fasta" in texto
-    assert "não são regravados" in texto and "leituras, em filtradas_*" in texto
+    assert "não são regravados" in texto and "leituras: filtradas_*" in texto
 
 
 # ---------------------------------------------------------------- correções 3.0.0b2: FASTA vazio, nomes repetidos, portão --preservar
@@ -1073,7 +1074,7 @@ def test_run_registra_o_portao_do_filtro_e_avisa(tmp_path, monkeypatch, capsys):
         tmp_path, monkeypatch, lambda *a, **k: (_copiar_pares(a), (1, 0))[1], hospedeiro=[_indice_falso(tmp_path)])
     assert r["recursos"]["memoria"]["portao_filtro"]["estado"] == "aviso"
     assert "o filtro pode precisar de cerca de" in capsys.readouterr().err
-    assert "portão de memória do filtro: AVISO" in (saida / "RESUMO.txt").read_text()
+    assert "verificação de memória do filtro: AVISO" in (saida / "RESUMO.txt").read_text()
     assert json.loads((saida / "manifesto_execucao.json").read_text())["memoria"]["portao_filtro"]["estado"] == "aviso"
 
 
@@ -1321,3 +1322,30 @@ def test_versao_igual_no_pacote_no_pyproject_e_na_citacao():
     citacao = next(linha.split(":", 1)[1].strip() for linha in (raiz / "CITATION.cff").read_text(encoding="utf-8").splitlines()
                    if linha.startswith("version:"))
     assert genein_builder.__version__ == projeto == citacao
+
+
+def test_interpretacao_independente_e_rastreabilidade(tmp_path):
+    import json
+    import time
+    from genein_builder import __version__, catalogo
+    assert catalogo.nomes().count("suino") == 1 and "porco" not in catalogo.nomes()
+    assert "Suíno (Sus scrofa)" in "\n".join(catalogo.descrever())
+    assert catalogo.pasta_padrao("porco").name == "porco"
+    assert catalogo.pasta_padrao("suino").name == "suino"
+    le = _leituras(90, 27)
+    r = dict(_resumo_minimo(le, _fragmentos(3, 180)), versao=__version__, controle_negativo="CN",
+             status="so_fragmentos", comando="teste")
+    r["fragmentos"]["curtos_50_199"] = 3
+    resumo.gravar(tmp_path, r)
+    resumo.gravar_manifesto(tmp_path, __version__, time.time(), estado="concluido",
+                            status=r["status"], comando=r["comando"])
+    manifest = json.loads((tmp_path / "manifesto_execucao.json").read_text())
+    dados = json.loads((tmp_path / "resumo.json").read_text())
+    txt = (tmp_path / "RESUMO.txt").read_text()
+    assert manifest["genein_builder"] == dados["versao"] == __version__ and __version__ in txt
+    assert manifest["comando"] == dados["comando"]
+    assert manifest["status"] == dados["status"] and "STATUS: so_fragmentos" in txt
+    assert "63/90 (70,0%)" in txt and "27/90 (30,0%)" in txt
+    assert "sem avaliação automática" in txt and "integração com o Gene-In é opcional" in txt
+    assert "duplica registros" in txt and "não equivale à profundidade" in txt
+    assert "não se aplica" in resumo._parte(0, 0)

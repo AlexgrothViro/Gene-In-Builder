@@ -52,7 +52,7 @@ def test_mitocondrio_em_indice_proprio_tem_linha_propria_no_resumo(tmp_path):
               ["leituras"]["filtro"]}
     assert filtro["hospedeiro"] == 100 and filtro["mitocôndrio do hospedeiro"] == 60
     texto = (saida / "RESUMO.txt").read_text()
-    assert "removidos por alinhar a mitocôndrio do hospedeiro: 60 (16,7%)" in texto
+    assert "removidos por alinhamento a mitocôndrio do hospedeiro: 60/360 (16,7%)" in texto
     assert "mitocôndrio: NC_000000.1 acrescentado (teste)" in texto
 
 
@@ -63,8 +63,8 @@ def test_so_phix_o_portao_do_filtro_diz_o_motivo(tmp_path):
     saida = tmp_path / "saida"
     assert cli.main(["run", "-1", str(tmp_path / "R1.fq.gz"), "-2", str(tmp_path / "R2.fq.gz"), "-o", str(saida)]) == 0
     texto = (saida / "RESUMO.txt").read_text()
-    assert "portão de memória do filtro: NÃO APLICADO (só o PhiX embutido, 5386 pb)" in texto
-    assert "NÃO APLICADO (sem filtro)" not in texto.split("portão de memória do filtro:")[1].split("\n")[0]
+    assert "verificação de memória do filtro: NÃO APLICADO (só o PhiX embutido, 5386 pb)" in texto
+    assert "NÃO APLICADO (sem filtro)" not in texto.split("verificação de memória do filtro:")[1].split("\n")[0]
 
 
 def test_interrupcao_no_run_tira_os_intermediarios(tmp_path, monkeypatch, capsys):
@@ -213,4 +213,4 @@ def test_resumo_falhou_sem_produtos():
                            pares_filtrados=0, pares_montados=0, pares_nao_montados=0),
              contigs=None, fragmentos=None, arquivos=dict(manifesto="manifesto_execucao.json", logs="logs/"))
     texto = resumo.texto(r)
-    assert "STATUS: falhou" in texto and "MONTAGEM: não rodou" in texto and "COMPATIBILIDADE" not in texto
+    assert "STATUS: falhou" in texto and "MONTAGEM: não executada" in texto and "COMPATIBILIDADE" not in texto

@@ -1,10 +1,10 @@
-# Ambiente do Gene-In Builder, com as versões testadas. O ./instalar.sh usa este arquivo quando há conda; à mão:
+# Ambiente do Gene-In Builder, com as versões testadas. O ./instalar.sh usa este arquivo com Conda. Criação manual do ambiente:
 #   mamba env create -f environment.yml && mamba activate genein-builder && pip install -e .
 name: genein-builder
 channels: [conda-forge, bioconda]
 dependencies:
   - python>=3.11.14,<3.12
-  - minimap2=2.28      # licença MIT; única versão testada, o programa recusa outra (ver README)
+  - minimap2=2.28      # licença MIT; única versão testada, o programa recusa outra (consulte o manual)
   - megahit=1.2.9      # GPL-3.0-or-later: usado só como executável externo, não redistribuído
   - pytest>=8.4,<9
   - pip=26.2

@@ -5,7 +5,7 @@ próprio genein-builder num processo filho. Validações, portões, mensagens e 
 comando, e o comando fica registrado no manifesto como se tivesse sido digitado. Durante o `run`, a etapa vem do
 `manifesto_execucao.json`; no fim, a tela abre o RESUMO.txt.
 
-Preferências (índices, threads, última pasta) ficam em ~/.config/genein-builder/tela.json.
+Preferências (índices, threads, pastas de entrada e de resultados) ficam em ~/.config/genein-builder/tela.json.
 """
 import csv
 import curses
@@ -39,23 +39,20 @@ _LOTE = re.compile(r"^\[(\d+)/(\d+)\] (.+)$")   # linha do `lote` ao começar ca
 ENTER, ESC, CTRL_C, CTRL_U = ("\n", "\r", curses.KEY_ENTER), "\x1b", "\x03", "\x15"
 APAGAR = (curses.KEY_BACKSPACE, "\x7f", "\b")
 LARGURA_MINIMA, ALTURA_MINIMA = 60, 16
-TITULO_CAMINHO_RECUSADO = "Este caminho não serve para a montagem"
+TITULO_CAMINHO_RECUSADO = "Caminho incompatível com a montagem"
 STATUS_SIMPLES = {
-    "ok": "montou sequências longas (contigs de 200 pb ou mais). STATUS: ok",
-    "so_fragmentos": "montou só sequências curtas (50 a 199 pb); nenhuma chegou a 200 pb. STATUS: so_fragmentos",
+    "ok": "Montagem com contigs de 200 pb ou mais. STATUS: ok",
+    "so_fragmentos": "Apenas fragmentos abaixo de 200 pb. STATUS: so_fragmentos",
 }
 MENU = [
-    ("Montar amostras", "montar",
-     "Escolha a pasta das amostras: o programa acha os pares R1/R2, tira as leituras do hospedeiro e dos contaminantes "
-     "(se você indicar), monta o resto e entrega as sequências para o Gene-In, uma amostra por vez. Ou escolha um "
-     "arquivo R1 para montar só ele. Comandos: lote e run."),
-    ("Preparar um genoma para remover", "criar_indice",
-     "Feito uma vez por genoma: baixa do NCBI o genoma do hospedeiro (porco, humano...) com o md5 conferido, ou usa um "
-     "FASTA seu (bactérias, por exemplo), para que a montagem possa tirar essas leituras. Comandos: catalogo e "
-     "indice."),
-    ("Ver o resultado", "ver_resultado", "Abre o resumo de uma pasta de saída já pronta (de uma amostra ou de um lote)."),
-    ("Conferir a instalação", "conferir", "Mostra se o minimap2 e o MEGAHIT estão instalados e quanta memória há."),
-    ("Sair", None, "Fecha os menus."),
+    ("Processar amostras", "montar",
+     "Selecione um FASTQ R1 para uma amostra ou uma pasta de pares R1/R2 para um lote."),
+    ("Gerenciar referências", "criar_indice",
+     "Consulte o catálogo do NCBI ou selecione um FASTA local para criar um índice."),
+    ("Consultar resultados", "ver_resultado", "Abra o relatório de uma amostra ou o resumo de um lote."),
+    ("Verificar ambiente", "conferir",
+     "Verifique se o minimap2 e o MEGAHIT estão instalados e consulte a memória disponível."),
+    ("Sair", None, "Encerrar a sessão."),
 ]
 
 
@@ -113,7 +110,7 @@ def formulario_run(pref):
 
 def formulario_lote(pref, pasta, busca, escolhidas, juntar_lanes):
     total = len(busca.amostras)
-    return Formulario("lote", "Montar as amostras de uma pasta (lote)", [
+    return Formulario("lote", "Processar amostras em lote", [
         Campo("amostras", "Amostras", "selecao", f"Enter abre a lista para marcar ou desmarcar ({total} achadas em "
               f"{pasta}).", list(escolhidas), obrigatorio=True),
         Campo("saida", "Pasta do lote (nova)", "nova_pasta",
@@ -129,16 +126,16 @@ def _campos_de_montagem(pref):
     return [
         Campo("hospedeiro", "Índice(s) do hospedeiro", "lista",
               "Enter mostra os índices já criados. Vazio: as leituras do hospedeiro não são removidas (a tela pede "
-              "confirmação). Lembrado da última vez.",
+              "confirmação). A seleção anterior é mantida.",
               list(pref.get("hospedeiro", [])), EXT_INDICE, "qualquer"),
         Campo("contaminantes", "Índice(s) de contaminantes", "lista",
               "Bactérias, rRNA, UniVec (o PhiX já sai por padrão). Para fezes e swab, índice feito com --preservar. "
-              "Lembrado da última vez.", list(pref.get("contaminantes", [])), EXT_INDICE, "qualquer"),
+              "A seleção anterior é mantida.", list(pref.get("contaminantes", [])), EXT_INDICE, "qualquer"),
         Campo("phix", "Remover o PhiX", "sim_nao",
-              "O PhiX (controle da Illumina) vem embutido e sai por padrão, com porcentagem própria no RESUMO. "
+              "A filtragem de PhiX é padrão. A proporção removida consta no relatório. "
               "Desmarque só em estudo de Microviridae (--sem-phix).", pref.get("phix", True)),
         Campo("controle_negativo", "Controle negativo", "texto",
-              "Nome ou pasta do controle negativo desta corrida; vai para o RESUMO. Vazio: o RESUMO diz 'nenhum "
+              "Identificação declarada, sem avaliação do controle. Vazio: o RESUMO diz 'nenhum "
               "controle negativo declarado'."),
         Campo("remocao_esperada", "Remoção esperada (%)", "texto",
               "Faixa esperada para o tipo de amostra, como 80,99. Fora dela, o RESUMO alerta. Vazio: sem faixa.",
@@ -146,20 +143,20 @@ def _campos_de_montagem(pref):
         Campo("threads", "Threads (-t)", "inteiro",
               f"Esta máquina tem {os.cpu_count()} CPUs. Com mais de 1, o MEGAHIT pode variar um pouco entre execuções.",
               int(pref.get("threads", 1))),
-        Campo("ignorar_memoria", "Ignorar recusa de memória da montagem", "sim_nao",
+        Campo("ignorar_memoria", "Ignorar limite de memória", "sim_nao",
               "Monta mesmo se a estimativa não couber; fica anotado no RESUMO. O mínimo do MEGAHIT continua.", False),
     ]
 
 
 AJUDA_PARTES = "0 = automático (o menor número que cabe na memória livre). Mais partes, menos memória."
 AJUDA_MITO = ("A mitocôndria do hospedeiro entra num índice próprio, com linha própria no RESUMO: a da montagem, ou a "
-              "RefSeq curada (humano, porco) quando a montagem não a traz. Desmarque para --sem-mito.")
+              "RefSeq curada (humano, suíno) quando a montagem não a traz. Desmarque para --sem-mito.")
 AJUDA_REFSEQ = ("Baixa o RefSeq viral inteiro (uma vez, md5 conferido) e mascara no genoma o que alinha a ele. Preserva "
                 "as leituras, mas não distingue retrovírus endógeno de exógeno e não garante a detecção.")
 
 
 def formulario_indice(pref):
-    return Formulario("indice", "Índice de um FASTA seu (indice)", [
+    return Formulario("indice", "Criar índice de uma referência local (FASTA)", [
         Campo("fasta", "Genoma (FASTA)", "arquivo", "Genoma do hospedeiro ou das bactérias, .gz ou não.",
               extensoes=EXT_FASTA, obrigatorio=True),
         Campo("saida", "Pasta do índice (nova)", "nova_pasta", "Pasta que ainda não existe.", obrigatorio=True),
@@ -350,7 +347,8 @@ def ler_preferencias():
         return {}
     if not isinstance(dados, dict):
         return {}
-    tipos = dict(threads=int, phix=bool, remocao_esperada=str, ultima_pasta=str, hospedeiro=list, contaminantes=list)
+    tipos = dict(threads=int, phix=bool, remocao_esperada=str, ultima_pasta=str,
+                 pasta_resultados=str, hospedeiro=list, contaminantes=list)
     validas = {k: v for k, v in dados.items() if k in tipos and type(v) is tipos[k]}
     for chave in ("hospedeiro", "contaminantes"):
         if chave in validas and not all(isinstance(i, str) for i in validas[chave]):
@@ -379,6 +377,15 @@ def lembrar(pref, form):
     return novas
 
 
+def pasta_resultados(pref):
+    """A consulta independe da última pasta de entrada, inclusive após reiniciar."""
+    salva = pref.get("pasta_resultados")
+    if salva and "\x00" not in salva and Path(salva).is_absolute() and Path(salva).is_dir():
+        return Path(salva)
+    padrao = Path.home() / "genein_saidas"
+    return padrao if padrao.is_dir() else Path.home()
+
+
 def etapa_atual(saida):
     """(estado, etapa em curso, segundos por etapa terminada) lidos do manifesto, ou None se ele ainda não existe."""
     try:
@@ -400,7 +407,7 @@ def _ler_json(caminho):
 
 
 def _taxa(parte, total):
-    return f"{parte}/{total} ({100 * parte / total:.0f}%)" if total else f"{parte}/{total}"
+    return f"{parte}/{total} ({100 * parte / total:.0f}%)" if total else "não se aplica (denominador zero)"
 
 
 def explicar_lote(pasta):
@@ -420,7 +427,7 @@ def explicar_lote(pasta):
                          f"{_taxa(int(l['pares_nao_montados']), entrada)}")
         else:
             texto.append(f"  {l['amostra']}: {l['situacao'].upper()}" + (f" ({l['erro']})" if l.get("erro") else ""))
-    return texto + ["", "Enter escolhe uma amostra para ver o resultado dela.",
+    return texto + ["", "Pressione Enter para consultar uma amostra.",
                     "Este resumo não identifica vírus e não é diagnóstico."]
 
 
@@ -433,34 +440,39 @@ def explicar_resultado(pasta):
     if estado != "concluido" or not r:
         motivo = [f"Motivo: {manifesto['erro']}", ""] if manifesto.get("erro") else []
         return [f"Esta execução não terminou (estado: {estado or 'desconhecido'}).", "", *motivo,
-                "Os arquivos da pasta podem estar incompletos: não os use. Rode de novo com uma pasta de saída nova.",
-                "O manifesto_execucao.json e a pasta logs/ dizem onde parou."]
+                "Os dados podem estar incompletos. Repita a execução em outra pasta de saída.",
+                "Consulte a etapa registrada em manifesto_execucao.json e os detalhes em logs/."]
     le, co, fr = r["leituras"], r["contigs"], r["fragmentos"]
     entrada, filtradas = le["pares_entrada"], le["pares_filtrados"]
     restritos = (r.get("contigs_restritos") or {}).get("total", 0)
     baixa = (co.get("por_cobertura") or {}).get("< 2×", 0)
-    situacao = (f"nada foi montado (STATUS: sem_registros): {resumo.explicar_sem_registros(le)}"
+    situacao = (f"Nenhuma sequência obtida (STATUS: sem_registros): {resumo.explicar_sem_registros(le)}"
                 if r.get("status") == "sem_registros" else STATUS_SIMPLES.get(r.get("status"), r.get("status")))
     alertas = [f"Alerta: {a}" for a in r.get("alertas") or []]
     linhas = [f"Resultado: {situacao}", *alertas, "",
-              f"Os {entrada} pares de leituras da amostra:",
-              f"  removidos (hospedeiro, contaminantes, PhiX): {_taxa(entrada - filtradas, entrada)}"
+              f"Balanço de pares de leituras (entrada: {entrada})",
+              f"  Removidos por filtragem: {_taxa(entrada - filtradas, entrada)}"
               + ("" if le.get("filtro") else "  (sem filtro nesta execução)"),
-              f"  montados (inteiros nas sequências):          {_taxa(le['pares_montados'], entrada)}",
-              f"  não montados, entregues inteiros:            {_taxa(le['pares_nao_montados'], entrada)}", "",
-              "Sequências entregues:",
+              f"  Pares que atendem ao critério de alinhamento: {_taxa(le['pares_montados'], entrada)}",
+              f"  Demais pares retidos: {_taxa(le['pares_nao_montados'], entrada)}", "",
+              "Produtos da montagem",
               f"  {co['total']} contigs (200 pb ou mais)" + (f"; o maior tem {co['maior']} pb" if co["total"] else ""),
               f"  {fr['curtos_50_199']} fragmentos curtos (50 a 199 pb)",
-              f"  {restritos} fragmentos restritos (menos de 50 pb; não misture com os outros)"]
+              f"  {restritos} fragmentos restritos (< 50 pb, especificidade não validada)"]
     if co["total"]:
-        linhas.append(f"  {_taxa(baixa, co['total'])} dos contigs têm cobertura de k-mers abaixo de 2×: podem ter "
-                      "erro de sequenciamento (coluna cobertura_baixa nos .tsv)")
-    return linhas + ["", "Onde está cada coisa (dentro da pasta):",
-                     "  fragmentos/fragmentos.fasta  tudo o que foi montado com 50 pb ou mais, contigs incluídos",
-                     "  nao_montadas_R1.fq.gz e _R2  os pares que não montaram",
-                     "  RESUMO.txt                   o relatório completo (Enter abre)", "",
-                     "Próximo passo: entregue a pasta inteira ao Gene-In, que organiza os candidatos virais.",
-                     "Este resumo não identifica vírus e não é diagnóstico."]
+        linhas.append(f"  {_taxa(baixa, co['total'])} dos contigs têm cobertura de k-mers abaixo de 2×: consulte "
+                      "o indicador cobertura_baixa na tabela TSV")
+    linhas += ["", "Arquivos de saída"]
+    for chave, descricao in (("contigs", "Contigs"), ("fragmentos", "Fragmentos, incluindo os contigs"),
+                             ("restritos", "Fragmentos restritos"), ("nao_montadas", "Pares não montados"),
+                             ("filtradas", "Pares após a filtragem")):
+        caminhos = r.get("arquivos", {}).get(chave)
+        if caminhos:
+            nomes = ", ".join(caminhos) if isinstance(caminhos, list) else caminhos
+            linhas.append(f"  {descricao}: {nomes}")
+    return linhas + ["  RESUMO.txt (Enter abre o relatório completo)", "",
+                     "Uso independente dos arquivos ou integração opcional com o Gene-In.",
+                     "O resultado descreve a execução e não é diagnóstico."]
 
 
 def terminal_aberto():
@@ -557,8 +569,13 @@ class Interface:
         if altura < ALTURA_MINIMA or largura < LARGURA_MINIMA:
             self.escrever(0, 0, f"Aumente a janela (mínimo {LARGURA_MINIMA}x{ALTURA_MINIMA}).")
             return None
-        self.escrever(0, 0, cortar(f" Gene-In Builder {__version__} · {titulo}", largura).ljust(largura),
-                      self.cores["titulo"])
+        barra = f" Gene-In Builder {__version__} · {titulo}"
+        if len(barra) > largura:
+            barra = " " + titulo
+        if " · /" in barra and len(barra) > largura:
+            rotulo, caminho = barra.split(" · ", 1)
+            barra = rotulo + " · " + encurtar(caminho, largura - len(rotulo) - 3)
+        self.escrever(0, 0, cortar(barra, largura).ljust(largura), self.cores["titulo"])
         if self.aviso:   # até 3 linhas acima do rodapé, para não cortar o aviso
             linhas = textwrap.wrap(self.aviso, largura - 2)[:3]
             for i, linha in enumerate(linhas):
@@ -598,12 +615,11 @@ class Interface:
             getattr(self, MENU[escolha][1])()
 
     def _apresentacao(self, y, largura):
-        y = self.paragrafo(y, "Prepara as leituras de uma amostra para a busca de vírus: tira as do hospedeiro, monta "
-                              "o resto e entrega as sequências ao Gene-In.", largura)
-        y = self.paragrafo(y, "Não identifica vírus e não faz diagnóstico.", largura, self.cores["dica"])
+        y = self.paragrafo(y, "Processamento de leituras pareadas e montagem metagenômica de novo.", largura)
+        y = self.paragrafo(y, "FASTA, FASTQ e TSV para análises independentes.", largura, self.cores["dica"])
         if not self.pronto:
-            y = self.paragrafo(y + 1, "Falta instalar o minimap2 ou o MEGAHIT: abra \"Conferir a instalação\" para ver "
-                                      "o que fazer.", largura, self.cores["erro"])
+            y = self.paragrafo(y, "Falta instalar uma dependência. Consulte Verificar ambiente.",
+                               largura, self.cores["erro"])
         return y + 1
 
     def escolher(self, titulo, opcoes, atual=0, cabecalho=None, descricoes=None,
@@ -639,7 +655,7 @@ class Interface:
     # --- formulários ---
 
     def montar(self):
-        escolhido = self.navegador("a pasta das amostras (. ou Espaço) ou um arquivo R1 (Enter)", modo="qualquer",
+        escolhido = self.navegador("FASTQ R1 ou pasta do lote", modo="qualquer",
                                    extensoes=EXT_FASTQ)
         if not escolhido:
             return
@@ -728,13 +744,13 @@ class Interface:
     def criar_indice(self):
         nomes = catalogo.nomes()
         opcoes = [*(f"{n}: {catalogo.GENOMAS[n][0]}" for n in nomes if n in catalogo.GENOMAS),
-                  f"univec: {catalogo.UNIVEC['descricao']}", "Usar um FASTA meu (bactérias, outro hospedeiro...)"]
+                  f"univec: {catalogo.UNIVEC['descricao']}", "Selecionar referência FASTA local"]
         texto = ("Os genomas da lista são baixados do NCBI (pasta oficial da montagem, md5 conferido) e indexados em "
                  "~/genein_indices. Precisa de internet; um genoma de mamífero tem ~1 GB comprimido e leva tempo. "
                  "O PhiX já vem no programa.")
         escolha = 0
         while True:                       # Esc no formulário volta a esta lista, não ao menu
-            escolha, _ = self.escolher("Preparar um genoma para remover", opcoes, escolha,
+            escolha, _ = self.escolher("Gerenciar referências", opcoes, escolha,
                                        cabecalho=lambda y, largura: self.paragrafo(y, texto, largura,
                                                                                    self.cores["dica"]) + 1,
                                        rodape="↑↓ escolhe · Enter segue · Esc volta")
@@ -747,7 +763,7 @@ class Interface:
 
     def formulario(self, form):
         """Edita e roda o formulário; devolve True se rodou, False se voltou."""
-        atual, botoes = 0, ["[ Rodar ]", "[ Voltar ]"]
+        atual, botoes = 0, ["[ Executar ]", "[ Voltar ]"]
         while True:
             total = len(form.campos) + len(botoes)
             self._desenhar_formulario(form, atual, botoes)
@@ -758,11 +774,15 @@ class Interface:
                 if self.confirmar_e_rodar(form):
                     return True
             elif atual < len(form.campos):
-                self._agir_no_campo(form, form.campos[atual], tecla)
+                campo = form.campos[atual]
+                if tecla == "?":
+                    self.visualizar(campo.rotulo, [self._mostrar(form, campo), "", campo.ajuda])
+                else:
+                    self._agir_no_campo(form, campo, tecla)
             atual = self._mover(tecla, atual, total)
 
     def _desenhar_formulario(self, form, atual, botoes):
-        dims = self.moldura(form.titulo, "↑↓ campo · Enter edita · e digita · Del apaga · Esc volta")
+        dims = self.moldura(form.titulo, "↑↓ campo · Enter edita · ? detalhes · e digita · Del apaga · Esc volta")
         if not dims:
             return
         altura, largura = dims
@@ -781,10 +801,17 @@ class Interface:
             self.escrever(y, 2 + 14 * j, botao, self.cores["destaque"] if marcado else self.cores["ok"])
         y += 2
         if atual < len(form.campos):
-            y = self.paragrafo(y, form.campos[atual].ajuda, largura, self.cores["dica"], 3) + 1
-        if y < altura - 2:                    # janela baixa: o comando aparece de novo na confirmação
-            self.escrever(y, 2, "Comando:", curses.A_BOLD)
-            self.paragrafo(y + 1, shlex.join(["genein-builder", *form.argv()]), largura, maximo=altura - y - 2)
+            ajuda = form.campos[atual].ajuda
+            if len(textwrap.wrap(ajuda, largura - 4, break_on_hyphens=False)) > min(3, altura - y - 1):
+                ajuda = "Pressione ? para ver o valor e a orientação completos."
+            y = self.paragrafo(y, ajuda, largura, self.cores["dica"], 3) + 1
+        if y < altura - 2:
+            comando = shlex.join(["genein-builder", *form.argv()])
+            if len(textwrap.wrap(comando, largura - 4, break_on_hyphens=False)) <= altura - y - 2:
+                self.escrever(y, 2, "Comando:", curses.A_BOLD)
+                self.paragrafo(y + 1, comando, largura)
+            else:
+                self.escrever(y, 2, "O comando completo aparece na confirmação.", self.cores["dica"])
 
     @staticmethod
     def _mostrar(form, campo):
@@ -794,7 +821,7 @@ class Interface:
             juntas = ", lanes juntas" if form.contexto.get("juntar_lanes") else ""
             return f"{len(campo.valor)} de {len(form.contexto['busca'].amostras)} marcadas{juntas}"
         if campo.tipo == "lista":
-            vazio = "(nenhum: o hospedeiro não é removido)" if campo.chave == "hospedeiro" else "(nenhum)"
+            vazio = "(sem filtro de hospedeiro)" if campo.chave == "hospedeiro" else "(nenhum)"
             return " ; ".join(campo.valor) or vazio
         if campo.chave == "partes" and not campo.valor:
             return "automático"
@@ -848,7 +875,7 @@ class Interface:
     def _escolher_pasta_nova(self, form, campo):
         """Onde criar (pelo navegador) e o nome da pasta nova (digitado, com a sugestão preenchida)."""
         sugestao = Path(str(campo.valor) or self._sugestao_saida(form) or Path.home() / "saida")
-        onde = self.navegador(f"onde criar: {campo.rotulo} (. ou Espaço escolhe a pasta)", sugestao.parent, "pasta")
+        onde = self.navegador("local da nova pasta", sugestao.parent, "pasta")
         if not onde:
             return
         nome = self.editar_linha(f"Nome da pasta nova dentro de {onde}:", sugestao.name)
@@ -954,13 +981,12 @@ class Interface:
             return False                  # a saída sugerida (pasta pessoal com acento, por exemplo)
         comando = shlex.join(["genein-builder", *form.argv()])
         if form.comando in ("run", "lote") and not form.valores()["hospedeiro"]:
-            pergunta, texto = "Montar sem remover o hospedeiro?", (
-                "Nenhum índice de hospedeiro foi escolhido: as leituras do hospedeiro (porco, humano...) vão para a "
-                "montagem junto com o resto. Só faz sentido se a amostra não tem hospedeiro ou se ele já foi removido. "
-                "Para remover, volte (Esc) e escolha o índice no campo do hospedeiro; se ainda não há índice, crie um "
-                f"em \"Preparar um genoma para remover\". Comando: {comando}")
+            pergunta, texto = "Continuar sem filtro de hospedeiro?", (
+                "Nenhum índice do hospedeiro foi selecionado. Leituras do hospedeiro podem permanecer na amostra. "
+                "Use Esc para revisar a seleção ou confirme para prosseguir. "
+                f"Comando: {comando}")
         else:
-            pergunta, texto = "Rodar este comando?", comando
+            pergunta, texto = "Executar este comando?", comando
         if not self.confirmar(pergunta, texto):
             return False
         self.pref = lembrar(self.pref, form)
@@ -970,12 +996,19 @@ class Interface:
 
     def confirmar(self, pergunta, texto="", rodape="Enter ou s confirma · Esc ou n volta"):
         """True (Enter ou s), False (n) ou None (Esc); quem só quer sim/não trata None como não."""
+        topo = 0
         while True:
-            dims = self.moldura(pergunta, rodape)
-            if dims:
-                y = self.paragrafo(2, texto, dims[1], maximo=dims[0] - 5)
-                self.escrever(min(y + 1, dims[0] - 2), 2, pergunta, curses.A_BOLD)
+            altura, largura = self.tela.getmaxyx()
+            linhas = textwrap.wrap(texto, max(10, largura - 4), break_on_hyphens=False)
+            pagina = max(1, altura - 5)
+            topo = min(topo, max(0, len(linhas) - pagina))
+            dica = "↑↓ rola · " if len(linhas) > pagina else ""
+            if self.moldura(pergunta, dica + rodape):
+                for i, linha in enumerate(linhas[topo:topo + pagina]):
+                    self.escrever(2 + i, 2, linha)
+                self.escrever(altura - 2, 2, pergunta, curses.A_BOLD)
             tecla = self.tecla()
+            topo = self._mover(tecla, topo, len(linhas), pagina)
             if tecla in (*ENTER, "s", "S"):
                 return True
             if tecla in ("n", "N"):
@@ -1055,7 +1088,19 @@ class Interface:
         while True:
             itens = self._itens(estado)
             self._desenhar_navegador(titulo, estado, itens, modo, extensoes)
-            resultado = self._tecla_navegador(self.tecla(), estado, itens, modo)
+            tecla = self.tecla()
+            if tecla == "?":
+                destino = estado["pasta"] / itens[estado["atual"]][0] if itens else estado["pasta"]
+                ajuda = [str(destino), "", "Enter abre a pasta ou seleciona o arquivo.",
+                         "/ digita um caminho. ~ abre a pasta pessoal.",
+                         "t alterna o filtro. h mostra ou oculta arquivos ocultos."]
+                if modo != "arquivo":
+                    ajuda.append("Espaço escolhe o item marcado. A tecla . escolhe a pasta atual.")
+                if Path("/mnt/c").is_dir():
+                    ajuda.append("w abre o disco do Windows.")
+                self.visualizar("Caminho completo", ajuda)
+                continue
+            resultado = self._tecla_navegador(tecla, estado, itens, modo)
             if resultado is not None:
                 return resultado or None
 
@@ -1075,19 +1120,22 @@ class Interface:
                   "qualquer": "Enter abre/escolhe · Espaço escolhe a marcada · . esta pasta"}[modo]
         extra = " · w Windows" if Path("/mnt/c").is_dir() else ""
         filtro = " · t todos os arquivos" if (extensoes or modo == "pasta") and not estado["todos"] else ""
-        dims = self.moldura(f"Escolher: {titulo}",
-                            f"{rodape} · / digita · ~ início{extra}{filtro} · h ocultos · Esc volta")
+        completo = f"{rodape} · ? detalhes · / digita · ~ início{extra}{filtro} · h ocultos · Esc volta"
+        if self.tela.getmaxyx()[1] < 90:
+            completo = ("Enter abre · Espaço escolhe · . aqui · ? ajuda · Esc volta" if modo != "arquivo"
+                        else "Enter abre/escolhe · ? ajuda · / digita · Esc volta")
+        dims = self.moldura(f"Escolher: {titulo}", completo)
         if not dims:
             return
         altura, largura = dims
-        self.escrever(1, 1, str(estado["pasta"]), curses.A_BOLD)
+        self.escrever(1, 1, encurtar(str(estado["pasta"]), largura - 2), curses.A_BOLD)
         linhas = altura - 5
         estado["atual"] = min(estado["atual"], max(len(itens) - 1, 0))
         estado["topo"] = min(max(estado["topo"], estado["atual"] - linhas + 1), estado["atual"])
         for i, (nome, e_pasta) in enumerate(itens[estado["topo"]:estado["topo"] + linhas]):
             n = estado["topo"] + i
             attr = self.cores["destaque"] if n == estado["atual"] else self._attr_item(nome, e_pasta, extensoes)
-            self.escrever(2 + i, 2, f" {nome}{'/' if e_pasta else ''} ".ljust(largura - 4), attr)
+            self.escrever(2 + i, 2, f" {encurtar(nome, largura - 7)}{'/' if e_pasta else ''} ".ljust(largura - 4), attr)
 
     def _attr_item(self, nome, e_pasta, extensoes):
         if e_pasta:
@@ -1189,7 +1237,7 @@ class Interface:
         if form.comando == "lote":
             atual = next((m for m in map(_LOTE.match, reversed(list(execucao.linhas))) if m), None)
             if not atual:
-                return "procurando as amostras e conferindo"
+                return "localização e conferência das amostras"
             n, total, nome = atual.groups()
             return f"amostra {n} de {total} ({nome}): {Interface._etapa_run(Path(saida) / nome)}"
         return Interface._etapa_run(saida)
@@ -1201,14 +1249,18 @@ class Interface:
             return "conferindo entradas, disco e memória"
         estado, etapa, segundos = lido
         feitas = ", ".join(f"{ETAPAS.get(k, k).split(' (')[0]} {s:.0f} s" for k, s in segundos.items())
-        return f"{ETAPAS.get(etapa, etapa or estado)}" + (f"   (feito: {feitas})" if feitas else "")
+        return f"{ETAPAS.get(etapa, etapa or estado)}" + (f"   (etapas concluídas: {feitas})" if feitas else "")
 
     def _ultimas_linhas(self, linhas, y0, y1, largura):
         quebradas = [parte for linha in list(linhas) for parte in quebrar(linha, largura - 4)]
         for i, linha in enumerate(quebradas[-max(0, y1 - y0):]):
             texto = linha.lstrip()
-            attr = (self.cores["erro"] if texto.startswith(("erro", "AVISO", "interrompido")) else
-                    self.cores["dica"] if texto.startswith("Obs.") else 0)
+            if texto.startswith(("erro", "interrompido", "ERRO")):
+                attr = self.cores["erro"]
+            elif texto.startswith(("AVISO", "Alerta:", "Obs.")):
+                attr = self.cores["dica"]
+            else:
+                attr = 0
             self.escrever(y0 + i, 2, linha, attr)
 
     def _fim_da_execucao(self, form, execucao, saida):
@@ -1216,15 +1268,17 @@ class Interface:
         codigo = execucao.codigo
         resumo = Path(saida) / "RESUMO.txt"
         tem_resumo = resumo.is_file() or (Path(saida) / "lote.tsv").is_file()
+        if form.comando in ("run", "lote") and (tem_resumo or (Path(saida) / "manifesto_execucao.json").is_file()):
+            self._lembrar_resultado(Path(saida))
         while True:
             rodape = ("Enter mostra o resultado · " if tem_resumo else "") + "Esc volta ao menu"
-            dims = self.moldura("Terminou", rodape)
+            dims = self.moldura("Processamento concluído" if codigo == 0 else "Execução encerrada", rodape)
             if dims:
                 altura, largura = dims
                 cor = self.cores["ok"] if codigo == 0 else self.cores["erro"]
                 y = self.paragrafo(2, shlex.join(["genein-builder", *execucao.argv]), largura, curses.A_BOLD,
                                    max(3, (altura - 6) // 2))
-                self.escrever(y + 1, 2, f"Fim: {descrever_codigo(codigo)}", cor)
+                self.escrever(y + 1, 2, f"Resultado: {descrever_codigo(codigo)}", cor)
                 self._ultimas_linhas(execucao.linhas, y + 3, altura - 3, largura)
             tecla = self.tecla()
             if tecla in ENTER and tem_resumo:
@@ -1234,14 +1288,18 @@ class Interface:
 
     # --- resultado e conferência ---
 
+    def _lembrar_resultado(self, pasta):
+        self.pref["pasta_resultados"] = str(pasta.absolute().parent)
+        gravar_preferencias(self.pref)
+
     def ver_resultado(self):
-        escolhido = self.navegador("pasta de saída (. ou Espaço escolhe)", modo="qualquer",
+        escolhido = self.navegador("pasta de resultados", inicio=pasta_resultados(self.pref), modo="qualquer",
                                    extensoes=("resumo.txt", "lote.tsv"))
         if not escolhido:
             return
         pasta = Path(escolhido) if Path(escolhido).is_dir() else Path(escolhido).parent
-        self.pref["ultima_pasta"] = str(pasta.parent)
         if any((pasta / nome).is_file() for nome in ("RESUMO.txt", "manifesto_execucao.json", "lote.tsv")):
+            self._lembrar_resultado(pasta)
             self.ver_saida(pasta)
         else:
             self.aviso = (f"Em {pasta} não há resultado do Gene-In Builder (RESUMO.txt, manifesto_execucao.json ou "
@@ -1279,7 +1337,7 @@ class Interface:
 
     def conferir(self):
         linhas, self.pronto = ferramentas.conferir_ambiente()
-        self.visualizar("Conferir a instalação", linhas)
+        self.visualizar("Verificar ambiente", linhas)
 
     def visualizar(self, titulo, linhas, ao_enter=None, rotulo_enter=""):
         topo = 0

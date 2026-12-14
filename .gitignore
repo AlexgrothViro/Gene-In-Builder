@@ -4,7 +4,7 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 logs/
-# arquivos grandes e intermediários (nunca versionar)
+# Arquivos intermediários e dados locais
 *.bam
 *.bai
 *.sam
@@ -17,7 +17,7 @@ logs/
 *.tmp
 .ipynb_checkpoints/
 
-# exemplo pequeno do README: os FASTQ fazem parte do repositório
+# Arquivos FASTQ do exemplo distribuído
 !exemplos/**/*.fq.gz
 .snakemake/
 painel/

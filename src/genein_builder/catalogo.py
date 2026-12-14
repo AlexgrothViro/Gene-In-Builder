@@ -36,22 +36,22 @@ from .erros import ErroDeExecucao, ErroDeUso
 
 BASE_NCBI = "https://ftp.ncbi.nlm.nih.gov"
 GENOMAS = {   # nome curto: (descrição, pasta da montagem no NCBI); conferidos no NCBI em 04/12/2026
-    "porco": ("porco (Sus scrofa), Sscrofa_HxYL v2.0",
+    "suino": ("Suíno (Sus scrofa), Sscrofa_HxYL v2.0",
               "GCF_054392235.1_Sscrofa_HxYL_maternal_Yorkshire_Landrace_v2.0"),
-    "bovino": ("bovino (Bos taurus), ARS-UCD2.0", "GCF_002263795.3_ARS-UCD2.0"),
-    "galinha": ("galinha (Gallus gallus), GRCg7b", "GCF_016699485.2_bGalGal1.mat.broiler.GRCg7b"),
-    "humano": ("humano, T2T-CHM13v2.0 (padrão)", "GCF_009914755.1_T2T-CHM13v2.0"),
-    "humano-grch38": ("humano, GRCh38.p14 sem loci alternativos", "GCF_000001405.40_GRCh38.p14"),
-    "cao": ("cão (Canis lupus familiaris), UU_Cfam_GSD_1.0", "GCF_011100685.1_UU_Cfam_GSD_1.0"),
-    "cavalo": ("cavalo (Equus caballus), TB-T2T", "GCF_041296265.1_TB-T2T"),
-    "ovino": ("ovino (Ovis aries), ARS-UI_Ramb_v3.0", "GCF_016772045.2_ARS-UI_Ramb_v3.0"),
+    "bovino": ("Bovino (Bos taurus), ARS-UCD2.0", "GCF_002263795.3_ARS-UCD2.0"),
+    "galinha": ("Galinha doméstica (Gallus gallus), GRCg7b", "GCF_016699485.2_bGalGal1.mat.broiler.GRCg7b"),
+    "humano": ("Humano (Homo sapiens), T2T-CHM13v2.0 (padrão)", "GCF_009914755.1_T2T-CHM13v2.0"),
+    "humano-grch38": ("Humano (Homo sapiens), GRCh38.p14 sem loci alternativos", "GCF_000001405.40_GRCh38.p14"),
+    "cao": ("Canino (Canis lupus familiaris), UU_Cfam_GSD_1.0", "GCF_011100685.1_UU_Cfam_GSD_1.0"),
+    "cavalo": ("Equino (Equus caballus), TB-T2T", "GCF_041296265.1_TB-T2T"),
+    "ovino": ("Ovino (Ovis aries), ARS-UI_Ramb_v3.0", "GCF_016772045.2_ARS-UI_Ramb_v3.0"),
 }
 UNIVEC = dict(descricao="UniVec_Core (vetores, adaptadores e primers; contaminantes)",
               caminho="/pub/UniVec/UniVec_Core",
               sha256="ea5d15248a4f438069ffa70bb6088f28935379354ea3e924cc5d6db40be92c5c")
 FORA_DO_INDICE = ("alt-scaffold", "fix-patch", "novel-patch")
 MOTIVO_FORA = "loci alternativos e patches do NCBI (alt-scaffold, fix-patch, novel-patch)"
-MITO_CURADO = {"humano": "humano", "humano-grch38": "humano", "porco": "porco"}   # nome do catálogo → MITOCONDRIOS
+MITO_CURADO = {"humano": "humano", "humano-grch38": "humano", "suino": "porco"}   # nome do catálogo → MITOCONDRIOS
 TENTATIVAS = 3
 MAXIMO_TEXTO = 64_000_000             # md5checksums.txt, assembly_report.txt, catálogo da release
 MAXIMO_GENOMA_SEM_RELATORIO = 20_000_000_000
@@ -342,6 +342,9 @@ def pasta_cache():
 
 def preparar(nome, saida, minimap2, partes=None, threads=1, preservar=(), preservar_refseq=False, sem_mito=False):
     """Baixa, confere e indexa `nome` em `saida` (pasta nova). Devolve o mesmo que `indice.construir`."""
+    # O destino já foi escolhido pelo chamador. Scripts antigos mantêm a pasta porco/.
+    if nome == "porco":
+        nome = "suino"
     if nome == "phix":
         raise ErroDeUso("o PhiX já vem embutido no genein-builder e é removido em toda execução (--sem-phix "
                         "desliga); não precisa de índice.")

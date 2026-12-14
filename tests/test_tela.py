@@ -314,7 +314,7 @@ def test_tela_pequena_mantem_o_esc_no_rodape_e_o_catalogo_volta_a_lista(tmp_path
     t = Terminal(tmp_path, ambiente(tmp_path), linhas=16, colunas=60)
     t.esperar("Menu")
     t.teclas("j", "\r")
-    t.esperar("Preparar um genoma")
+    t.esperar("Gerenciar referências")
     t.teclas("\r")
     t.esperar("Baixar do NCBI")
     t.esperar("Esc volta")
@@ -352,10 +352,10 @@ def test_tela_roda_um_lote_pela_interface(tmp_path):
     t.teclas(" ", "\r")                              # desmarca a primeira e continua
     t.esperar("Pasta do lote")
     t.teclas(*["j"] * 9, "\r")
-    t.esperar("sem remover o hospedeiro")                # uma confirmação só, já com o comando
+    t.esperar("sem filtro de hospedeiro")                # uma confirmação só, já com o comando
     t.esperar("Comando: genein-builder lote")
     t.teclas("\r")
-    t.esperar("Terminou", segundos=300)
+    t.esperar("Processamento concluído", segundos=300)
     t.teclas("\r")
     t.esperar("amostras terminaram")
     t.teclas("\x1b", "\x1b", "q")
@@ -375,9 +375,9 @@ def test_tela_roda_o_exemplo_pela_interface(tmp_path):
     t.teclas("/", f"{EXEMPLO / 'R1.fq.gz'}\r")      # colar por cima do caminho sugerido, sem Ctrl+U
     t.esperar("FASTQ R2")
     t.teclas(*["j"] * 10, "\r")
-    t.esperar("sem remover o hospedeiro")
+    t.esperar("sem filtro de hospedeiro")
     t.teclas("\r")
-    t.esperar("Terminou", segundos=300)
+    t.esperar("Processamento concluído", segundos=300)
     t.teclas("\x1b", "q")
     assert t.fechar() == 0
     saida = tmp_path / "genein_saidas" / "pcv2_pequeno"           # R2 e saída sugeridos a partir do R1
@@ -386,7 +386,10 @@ def test_tela_roda_o_exemplo_pela_interface(tmp_path):
     assert manifesto["estado"] == "concluido"
     assert manifesto["comando"] == (f"genein-builder run -1 {EXEMPLO / 'R1.fq.gz'} -2 {EXEMPLO / 'R2.fq.gz'} "
                                     f"-o {saida} -t 1")
-    assert json.loads((tmp_path / ".config" / "genein-builder" / "tela.json").read_text())["threads"] == 1
+    prefs = json.loads((tmp_path / ".config" / "genein-builder" / "tela.json").read_text())
+    assert prefs["threads"] == 1
+    assert prefs["pasta_resultados"] == str(saida.parent)
+    assert prefs["ultima_pasta"] == str(EXEMPLO)
 
 
 # ---------- 1.1.1: caminho com espaço ou acento recusado na escolha, não no fim ----------
@@ -456,3 +459,99 @@ def test_ver_resultado_em_pasta_sem_resultado_explica_o_que_escolher(tmp_path):
     assert "saída do run" not in t.texto
     t.teclas("q")
     assert t.fechar() == 0
+
+
+def test_menu_em_terminal_minimo(tmp_path):
+    t = Terminal(tmp_path, ambiente(tmp_path), linhas=16, colunas=60)
+    try:
+        t.esperar("Processar amostras")
+        t.esperar("Gerenciar referências")
+        t.esperar("Consultar resultados")
+        t.esperar("Verificar ambiente")
+    finally:
+        t.teclas("q")
+        assert t.fechar() == 0
+
+
+def test_resultado_antigo_e_so_restritos(tmp_path):
+    pasta = escrever_saida(tmp_path / "anterior", status="so_fragmentos", contigs=0)
+    arquivo = pasta / "resumo.json"
+    r = json.loads(arquivo.read_text())
+    r.update(versao="1.1.1", contigs_restritos={"total": 1})
+    r["fragmentos"]["curtos_50_199"] = 0
+    arquivo.write_text(json.dumps(r))
+    texto = "\n".join(tela.explicar_resultado(pasta))
+    assert "STATUS: so_fragmentos" in texto and "abaixo de 200 pb" in texto
+    assert "integração opcional" in texto and "entregue a pasta inteira" not in texto
+    assert "não se aplica" in tela._taxa(0, 0)
+
+
+def test_resultados_independentes_da_entrada(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    entrada = tmp_path / "entrada"
+    entrada.mkdir()
+    pref = {"ultima_pasta": str(entrada)}
+    assert tela.pasta_resultados(pref) == tmp_path
+    padrao = tmp_path / "genein_saidas"
+    padrao.mkdir()
+    assert tela.pasta_resultados(pref) == padrao
+    personalizada = tmp_path / "outros"
+    lote = personalizada / "lote"
+    lote.mkdir(parents=True)
+    (lote / "lote.tsv").touch()
+    ui = tela.Interface.__new__(tela.Interface)
+    ui.pref = pref
+    ui.navegador = lambda *a, **kw: str(lote)
+    ui.ver_saida = lambda p: None
+    ui.ver_resultado()
+    gravada = tela.ler_preferencias()
+    assert gravada["ultima_pasta"] == str(entrada)
+    assert tela.pasta_resultados(gravada) == personalizada
+    ui.navegador = lambda *a, **kw: str(entrada)
+    ui.ver_resultado()
+    assert tela.ler_preferencias() == gravada
+    personalizada.rename(tmp_path / "movida")
+    assert tela.pasta_resultados(gravada) == padrao
+
+
+@pytest.mark.parametrize("altura,largura", [(16, 60), (24, 80)])
+def test_navegacao_e_detalhes_em_janela_estreita(tmp_path, altura, largura):
+    entrada = tmp_path / "leituras"
+    entrada.mkdir()
+    saidas = tmp_path / "genein_saidas"
+    (saidas / "amostra_final").mkdir(parents=True)
+    nome = "prefixo_importante_" + "a" * 70 + "_R1.fq.gz"
+    arquivo = entrada / nome
+    arquivo.touch()
+    t = Terminal(entrada, ambiente(tmp_path), linhas=altura, colunas=largura)
+    t.esperar("Menu")
+    t.teclas("j", "j", "\r")
+    t.esperar("pasta de resultados")
+    t.esperar("amostra_final")
+    t.teclas("\x1b", "k", "k", "\r")
+    t.esperar("FASTQ R1 ou pasta do lote")
+    t.esperar("_R1.fq.gz")
+    t.teclas("j", "?")
+    t.esperar("Caminho completo")
+    t.esperar("prefixo_importante")
+    t.teclas("\x1b", "\r")
+    t.esperar("sem filtro de hospedeiro")
+    t.esperar("? detalhes")
+    t.texto = ""
+    t.teclas("?")
+    t.esperar("prefixo_importante")
+    t.teclas("\x1b", "\x1b", "q")
+    assert t.fechar() == 0
+
+
+def test_confirmacao_longa_permite_ler_ate_o_fim_e_cancelar():
+    ui = tela.Interface.__new__(tela.Interface)
+    ui.tela = type("Janela", (), {"getmaxyx": lambda self: (16, 60)})()
+    linhas = []
+    teclas = iter([tela.curses.KEY_NPAGE, tela.curses.KEY_NPAGE, tela.ESC])
+    ui.tecla = lambda: next(teclas)
+    ui.moldura = lambda pergunta, rodape: "rola" in rodape
+    ui.escrever = lambda y, x, valor, *a: linhas.append(valor)
+    assert ui.confirmar("Continuar?", "texto " * 220 + "FIM") is None
+    assert any(linha.endswith("FIM") for linha in linhas)

@@ -1,16 +1,17 @@
 cff-version: 1.2.0
 message: "If you use Gene-In Builder, please cite it and record the version, commit and parameters of each run."
 type: software
-title: "Gene-In Builder: host and contaminant filtering and assembly of paired reads for Gene-In"
+title: "Gene-In Builder: paired-read processing and de novo metagenomic assembly"
 authors:
   - family-names: Groth
     given-names: Alexsander
     orcid: "https://orcid.org/0009-0000-3766-6293"
-version: 1.1.1
-date-released: 2026-12-10
+version: 1.1.2
+date-released: 2026-12-14
+url: "https://github.com/AlexgrothViro/Gene-In-Builder/releases/tag/genein-builder-1.1.2"
 license: MIT
 repository-code: "https://github.com/AlexgrothViro/Gene-In-Builder"
-abstract: "Takes paired Illumina reads, removes host and contaminant pairs with minimap2 2.28, assembles the rest with MEGAHIT 1.2.9, and delivers contigs, short fragments and unassembled pairs with a closed accounting of every pair. It does not identify viruses or make diagnoses. Validated on simulated data only."
+abstract: "Standalone software for paired-read processing and de novo metagenomic assembly. Reports contigs, short fragments and read-pair accounting. Outputs are available for independent analysis. Evaluation on simulated data does not establish diagnostic performance."
 keywords:
   - bioinformatics
   - metagenomics

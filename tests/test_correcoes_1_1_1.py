@@ -1,5 +1,4 @@
-"""Correções da 1.1.1 (parecer do painel crítico de 10/12/2026): extensões em maiúsculas, caminhos que o MEGAHIT
-recusa avisados cedo, máscara com `n` pré-existente e cabeçalhos repetidos, portões de disco e empacotamento."""
+"""Testes de regressão da versão 1.1.1 para entradas, caminhos, referências e empacotamento."""
 import gzip
 import random
 import shutil
@@ -484,15 +483,19 @@ def test_instalacao_cria_a_pasta_antes_de_copiar_e_fala_das_aspas():
     assert "aspas" in texto and '"/mnt/c/Users/' in texto
 
 
-def test_instalar_com_conda_recusa_ambiente_em_caminho_com_acento(tmp_path):
+@pytest.mark.parametrize("gerente", ["conda", "mamba"])
+def test_instalar_com_conda_recusa_ambiente_em_caminho_com_acento(tmp_path, gerente):
     import os
     import subprocess
     falsos = tmp_path / "bin"
     falsos.mkdir()
     prefixo = tmp_path / "Área" / "envs" / "genein-builder"
-    (falsos / "conda").write_text(f'#!/usr/bin/env bash\n[[ "$*" == *"python -c"* ]] && echo "{prefixo}"\nexit 0\n')
-    (falsos / "conda").chmod(0o755)
-    env = dict(os.environ, HOME=str(tmp_path / "casa"), PATH=f"{falsos}:{os.environ['PATH']}")
+    # O instalador procura mamba antes de conda. Nenhum gerenciador do runner deve ser executado.
+    for util in ("bash", "dirname", "uname", "mkdir", "mktemp", "rm", "sed", "head", "grep", "cut", "tr", "id"):
+        (falsos / util).symlink_to(shutil.which(util))
+    (falsos / gerente).write_text(f'#!/usr/bin/env bash\n[[ "$*" == *"python -c"* ]] && echo "{prefixo}"\nexit 0\n')
+    (falsos / gerente).chmod(0o755)
+    env = dict(HOME=str(tmp_path / "casa"), PATH=str(falsos), LANG="C.UTF-8")
     r = subprocess.run(["bash", str(RAIZ / "instalar.sh"), "--conda", "--sem-atalho"], capture_output=True, text=True,
                        env=env, stdin=subprocess.DEVNULL)
     assert r.returncode == 1 and "acento" in r.stderr and str(prefixo) in r.stderr

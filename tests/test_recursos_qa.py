@@ -39,7 +39,14 @@ def test_terminal_destaca_sem_registros(monkeypatch, capsys):
     assert "STATUS: sem_registros" in out.out and "AVISO" in out.err
     assert "não estabelece ausência de vírus" in out.err
     assert "FASTA viral do exemplo" not in out.err
-    assert "índice de hospedeiro ou de bactérias" in out.err
+    assert "Nenhum filtro foi aplicado" in out.err and "índices de filtragem" not in out.err
+
+
+def test_sem_registros_com_filtro_indica_revisao_dos_indices():
+    from genein_builder import resumo
+    msg = resumo.explicar_sem_registros(dict(pares_entrada=59, pares_filtrados=20, filtro=[{"motivo": "teste"}]))
+    assert "índices de filtragem selecionados" in msg
+    assert "Nenhum filtro foi aplicado" not in msg and "não estabelece ausência" in msg
 
 
 def test_ajuda_e_erro_basico_em_portugues(capsys):

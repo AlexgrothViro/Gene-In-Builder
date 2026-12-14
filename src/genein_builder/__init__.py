@@ -1,7 +1,6 @@
-"""Gene-In Builder: prepara leituras Illumina pareadas para análise externa em baixa cobertura.
+"""Gene-In Builder: processamento de leituras pareadas e montagem metagenômica de novo.
 
-Remove o que alinha aos índices dados (hospedeiro, contaminantes), monta o que sobra e entrega os contigs junto com os
-pares que não entraram neles. Não identifica vírus. Uso e limitações em docs/manual.md.
+Produz arquivos FASTA, FASTQ e TSV para análises independentes. A integração com o Gene-In é opcional.
 """
 
-__version__ = "1.1.1"
+__version__ = "1.1.2"

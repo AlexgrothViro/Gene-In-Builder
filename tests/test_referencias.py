@@ -154,16 +154,18 @@ def test_catalogo_sem_mito_deixa_o_mitocondrio_como_esta(ncbi, tmp_path, monkeyp
     assert "entra no índice do hospedeiro (--sem-mito" in vistos["origem"]["mitocondrio"]
 
 
-@pytest.mark.parametrize("especie, acesso", [("porco", "NC_000845.1"), ("humano", "NC_012920.1")])
+@pytest.mark.parametrize("especie, acesso", [("porco", "NC_000845.1"), ("suino", "NC_000845.1"),
+                                       ("humano", "NC_012920.1")])
 def test_catalogo_acrescenta_o_mitocondrio_curado_quando_a_montagem_so_tem_genbank(ncbi, tmp_path, monkeypatch,
                                                                                     especie, acesso):
     _relatorio_so_genbank(ncbi)
-    monkeypatch.setattr(catalogo, "GENOMAS", {especie: ("teste", PASTA)})
+    nome = "suino" if especie == "porco" else especie
+    monkeypatch.setattr(catalogo, "GENOMAS", {nome: ("teste", PASTA)})
     vistos = {}
     monkeypatch.setattr(catalogo.indice, "construir", _construir_falso(vistos))
     catalogo.preparar(especie, tmp_path / "idx", "minimap2")
     fasta_mito, info = vistos["mito"]
-    m = referencias.MITOCONDRIOS[especie]
+    m = referencias.MITOCONDRIOS[catalogo.MITO_CURADO[nome]]
     seq = "".join(fasta_mito.splitlines()[1:])
     assert fasta_mito.startswith(f">{acesso} ") and len(seq) == m["bases"]
     assert hashlib.md5(seq.encode()).hexdigest() == m["md5_sequencia"] == info["md5_sequencia"]

@@ -1,242 +1,83 @@
 # Gene-In Builder
 
-[![CI](https://github.com/AlexgrothViro/Gene-In-Builder/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexgrothViro/Gene-In-Builder/actions/workflows/ci.yml)
-![versão 1.1.1](https://img.shields.io/badge/vers%C3%A3o-1.1.1-blue)
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
-![Linux | WSL2](https://img.shields.io/badge/plataforma-Linux%20%7C%20WSL2-lightgrey)
-[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
+[![CI](https://github.com/AlexgrothViro/Gene-In-Builder/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AlexgrothViro/Gene-In-Builder/actions/workflows/ci.yml)
+[Versão 1.1.2](https://github.com/AlexgrothViro/Gene-In-Builder/releases/tag/genein-builder-1.1.2) · [Instalação](INSTALACAO.md) · [Manual](docs/manual.md) · [Histórico](CHANGELOG.md) · [English](#english)
 
-**[Português](#português)** · **[English](#english)**
+O **Gene-In Builder** é um software independente para processamento de leituras Illumina pareadas e montagem metagenômica *de novo*. Processa amostras individuais ou lotes e exporta sequências e tabelas em FASTA, FASTQ e TSV. Os arquivos podem ser utilizados em análises externas. A integração com o Gene-In é opcional.
 
-```mermaid
-flowchart LR
-    A["FASTQ pareados<br/>R1 + R2"] --> B["Filtro (minimap2 2.28)<br/>hospedeiro · mitocôndria<br/>contaminantes · PhiX"]
-    B --> C["Montagem<br/>(MEGAHIT 1.2.9)"]
-    C --> D["contigs ≥ 200 pb"]
-    C --> E["fragmentos ≥ 50 pb"]
-    C --> F["pares não montados"]
-    D & E & F --> G["RESUMO.txt<br/>conta fechada de cada par"]
-```
+## Instalação
 
----
+Plataformas suportadas nesta distribuição — Linux x86_64 e Ubuntu em WSL2 no Windows. No Windows, abra o **Ubuntu** antes de executar os comandos. O [guia de instalação](INSTALACAO.md) inclui a configuração do WSL2, o pacote sem Git e a atualização de instalações anteriores.
 
-## Português
-
-O Gene-In Builder prepara leituras Illumina **pareadas** de uma amostra para a busca de vírus em **baixa cobertura**.
-Ele faz três coisas:
-
-1. tira os pares que vêm do hospedeiro e de contaminantes;
-2. monta o que sobra com o MEGAHIT;
-3. entrega os contigs, os fragmentos curtos e os pares que não montaram, com a conta de cada par fechada no
-   `RESUMO.txt`.
-
-A saída é a entrada do [Gene-In](docs/manual.md#entrega-ao-gene-in), ou de qualquer programa que organize candidatos virais para
-revisão. Serve para qualquer vírus e qualquer hospedeiro: você escolhe o genoma a remover.
-
-### Destaques
-
-- **Nada descartado em silêncio.** Cada par de entrada termina em uma destas categorias:
-  - removido (com a porcentagem de cada índice);
-  - montado;
-  - entregue como não montado.
-
-  O RESUMO confere a soma e declara o acesso e o checksum de cada referência usada.
-- **Genomas prontos do NCBI.** `genein-builder catalogo porco` baixa o genoma por HTTPS, confere o md5 e cria o índice.
-  O catálogo traz porco, bovino, galinha, humano (T2T ou GRCh38), cão, cavalo, ovino e UniVec_Core. A mitocôndria fica
-  num índice próprio, com linha própria no RESUMO.
-- **Cabe na máquina que você tem.** O índice é dividido em partes pela memória livre. Os portões de memória e de disco
-  recusam antes de começar, não no meio.
-- **Fezes e swab.** O índice bacteriano mascarado (`--preservar`) mantém as leituras de fagos e vírus que um índice
-  comum removeria.
-- **Uma corrida inteira de uma vez.** `lote` acha os pares R1/R2 de uma pasta e lê a `SampleSheet.csv`; `tela` abre
-  menus no próprio terminal.
-- **Rastreável.** O `manifesto_execucao.json` e o `resumo.json` registram versões, comando, referências e contas.
-
-**O que ele não faz:** não identifica vírus, não classifica e não faz diagnóstico. Também não corta adaptadores nem
-filtra qualidade; faça isso antes, com o fastp, por exemplo.
-
-### Instalação
-
-Nunca usou terminal, ou o computador não tem nada instalado (nem WSL, nem conda)? Siga o
-[passo a passo de instalação](INSTALACAO.md).
-
-Execute os comandos abaixo no terminal do Linux x86_64 ou do Ubuntu no WSL2.
+Para uma instalação nova, execute no terminal Linux:
 
 ```bash
 cd ~
-git clone --branch genein-builder-1.1.1 https://github.com/AlexgrothViro/Gene-In-Builder.git genein-builder
+git clone --branch genein-builder-1.1.2 https://github.com/AlexgrothViro/Gene-In-Builder.git genein-builder
 cd genein-builder
 ./instalar.sh
 ```
 
-O repositório é público. Você pode baixar o Builder sem conta no GitHub.
-
-O `instalar.sh` não pede senha de administrador nem exige conda. Ele baixa o minimap2 2.28 e o MEGAHIT 1.2.9 oficiais,
-conferidos pelo SHA-256, ou usa o conda, se você já tiver. Depois cria o comando `genein-builder` e roda
-`genein-builder conferir`.
-
-Requisitos e outros caminhos de instalação estão no [manual](docs/manual.md#requisitos).
-
-Se o instalador pedir para atualizar o `~/.bashrc`, aperte **Enter**. Abra outro terminal e rode
-`genein-builder --version`. A versão esperada é `genein-builder 1.1.1`.
-
-### Uso rápido
+Em um novo terminal, confira a versão e as dependências e abra a interface interativa.
 
 ```bash
-# exemplo que vem no repositório (PCV2, 59 pares)
-genein-builder run -1 ~/genein-builder/exemplos/pcv2_pequeno/R1.fq.gz -2 ~/genein-builder/exemplos/pcv2_pequeno/R2.fq.gz -o /tmp/exemplo_saida
-
-# sua amostra, com o genoma do hospedeiro baixado do NCBI
-genein-builder catalogo porco -t 4
-genein-builder run -1 R1.fq.gz -2 R2.fq.gz -o saida --hospedeiro ~/genein_indices/porco -t 4
-
-# uma corrida inteira
-genein-builder lote --pasta corrida/ -o saidas_corrida --hospedeiro ~/genein_indices/porco -t 4
-
-# menus no terminal
+genein-builder --version
+genein-builder conferir
 genein-builder tela
 ```
 
-### Saídas principais
+A versão esperada é `genein-builder 1.1.2`. O programa utiliza Python 3.11 ou superior, minimap2 2.28 e MEGAHIT 1.2.9. Consulte o [exemplo de verificação](INSTALACAO.md#verificação-funcional) e a [referência de comandos](docs/manual.md#opções).
 
-| Arquivo | O que é |
+## Produtos e interpretação
+
+| Arquivo | Conteúdo |
 |---|---|
-| `RESUMO.txt` | Leia primeiro: `STATUS`, alertas, pares removidos por referência, o que foi produzido e a conferência de que nenhum par se perdeu |
-| `fragmentos/fragmentos.fasta` | tudo o que foi montado com 50 pb ou mais, contigs incluídos |
-| `contigs.fasta` | só os montados com 200 pb ou mais |
-| `nao_montadas_R1.fq.gz`, `_R2` | pares que passaram pelo filtro e não estão inteiros nos fragmentos |
-| `resumo.json`, `manifesto_execucao.json` | o mesmo, para programas |
+| `RESUMO.txt` | Estado da execução, balanço dos pares, referências e alertas |
+| `contigs.fasta` e `contigs.tsv` | Contigs de comprimento ≥ 200 pb e estatísticas correspondentes |
+| `fragmentos/fragmentos.fasta` e `fragmentos/fragmentos.tsv` | Fragmentos ≥ 50 pb, incluindo os contigs |
+| `nao_montadas_R1.fq.gz` e `nao_montadas_R2.fq.gz` | Pares retidos que não satisfazem o critério de alinhamento de ambas as leituras |
+| `resumo.json` e `manifesto_execucao.json` | Métricas estruturadas, parâmetros, versões e estado da execução |
 
-Lista completa no [manual](docs/manual.md#saídas).
+**Os contigs são um subconjunto dos fragmentos.** Por exemplo, 14 contigs e 10 fragmentos curtos correspondem a 24 fragmentos no total. A cobertura de *k*-mers e a profundidade de alinhamento por posição são medidas distintas. O [manual](docs/manual.md#como-interpretar-o-relatório) descreve os denominadores e os critérios de classificação.
 
-### Estado da validação
+## Compatibilidade
 
-O que foi medido e o que não foi:
+| Componente | Compatibilidade com o Builder 1.1.2 |
+|---|---|
+| Uso independente | Disponível nesta versão. O Motor e o Desktop são opcionais. |
+| [Gene-In 2.1.0](https://github.com/AlexgrothViro/Gene-In/releases/tag/v2.1.0) | Aceita saídas até o Builder 1.1.1. |
+| [Desktop Windows 0.2.0](https://github.com/AlexgrothViro/GENE-IN-Desktop-Windows/releases/tag/v0.2.0) | Inclui o Builder 1.1.1. A instalação independente não atualiza a cópia integrada. |
+| Motor 2.1.1 e Desktop 0.2.1 | Suporte previsto. Essas versões ainda não foram publicadas na data desta edição. |
 
-- O programa só foi avaliado com **dados simulados**. Ainda não foi validado em amostras reais com resultado
-  conhecido.
-- Os limiares do filtro e dos fragmentos são escolhas do programa, não validação biológica.
-- O alerta de remoção acima de 99% é um limiar convencional, não calibrado.
-- Se o Gene-In identifica mais vírus com a saída do Builder do que sem ela não foi medido.
+Para fluxos que exigem as versões 2.1.0 ou 0.2.0, mantenha o [Builder 1.1.1](https://github.com/AlexgrothViro/Gene-In-Builder/releases/tag/genein-builder-1.1.1). Preserve os identificadores de versão e o [diretório de resultados completo](docs/manual.md#entrega-ao-gene-in).
 
-Detalhes nas [Limitações](docs/manual.md#limitações).
+## Escopo científico
 
-### Documentação
+Os testes com dados simulados verificam o funcionamento do software. A sensibilidade e a especificidade em amostras reais com resultados conhecidos ainda não foram estabelecidas. O Builder não realiza diagnóstico, classificação taxonômica, remoção de adaptadores ou controle de qualidade das bases. Consulte as [limitações](docs/manual.md#limitações).
 
-- [Manual completo](docs/manual.md): uso, opções, saídas, erros comuns e limitações.
-- [CHANGELOG](CHANGELOG.md), [SECURITY](SECURITY.md) (inclui o uso de rede) e [CONTRIBUTING](CONTRIBUTING.md).
-- [Entrega ao Gene-In](docs/manual.md#entrega-ao-gene-in).
+## Citação e licença
 
-### Citação e licença
+Cite o software conforme [CITATION.cff](CITATION.cff). Registre a versão, o commit ou o SHA-256 do pacote, os parâmetros, as referências e as versões das dependências.
 
-Se usar o Builder, cite-o pelo [CITATION.cff](CITATION.cff) e registre a versão e o commit de cada execução (o
-`manifesto_execucao.json` traz os dois quando o programa vem de um clone do git). Cite também o minimap2 (Li 2018,
-[10.1093/bioinformatics/bty191](https://doi.org/10.1093/bioinformatics/bty191)) e o MEGAHIT (Li et al. 2015,
-[10.1093/bioinformatics/btv033](https://doi.org/10.1093/bioinformatics/btv033)).
+- minimap2 — Li, 2018. [DOI 10.1093/bioinformatics/bty191](https://doi.org/10.1093/bioinformatics/bty191).
+- MEGAHIT — Li et al., 2015. [DOI 10.1093/bioinformatics/btv033](https://doi.org/10.1093/bioinformatics/btv033).
 
-O Builder usa a licença [MIT](LICENSE). O minimap2 (MIT) e o MEGAHIT (GPL-3.0-or-later) são chamados como programas
-externos e não vêm junto com ele.
+O Builder é distribuído sob a [licença MIT](LICENSE). O minimap2 e o MEGAHIT são executáveis externos, sujeitos às respectivas licenças.
+
+[Contribuições](CONTRIBUTING.md) · [Segurança](SECURITY.md) · [Código de conduta](CODE_OF_CONDUCT.md)
 
 ---
 
 ## English
 
-Gene-In Builder prepares **paired-end** Illumina reads from one sample for **low-coverage** virus discovery. It does
-three things:
+**Gene-In Builder 1.1.2** is standalone software for paired-end Illumina read processing and *de novo* metagenomic assembly. It supports single samples and batches. FASTA, FASTQ and TSV outputs can be used independently of Gene-In.
 
-1. removes host and contaminant pairs;
-2. assembles the rest with MEGAHIT;
-3. delivers contigs, short fragments and unassembled pairs, with every pair accounted for in `RESUMO.txt`.
+**Installation.** Use Linux x86_64 or Ubuntu under WSL2. Run the [installation commands](#instalação) in a Linux terminal. Open a new session and run `genein-builder conferir` to verify dependencies. The interactive menu (`genein-builder tela`), command help and [manual](docs/manual.md) are in Portuguese.
 
-Its output feeds Gene-In, or any tool that organizes viral candidates for review. It works for any virus and any host:
-you choose the genome to remove.
+**Outputs.** Contigs ≥ 200 bp are included in the set of fragments ≥ 50 bp. Do not add the two counts. The execution manifest records run status and provenance. Read-pair accounting uses a post-assembly alignment criterion.
 
-### Highlights
+**Compatibility.** Gene-In 2.1.0 and Desktop 0.2.0 support Builder versions up to 1.1.1. Retain [Builder 1.1.1](https://github.com/AlexgrothViro/Gene-In-Builder/releases/tag/genein-builder-1.1.1) for these workflows. Support for 1.1.2 is planned for Gene-In 2.1.1 and Desktop 0.2.1. Neither was released at the time of this publication.
 
-- **Nothing is dropped silently.** Each input pair ends up in one of these categories:
-  - removed (with a percentage per index);
-  - assembled;
-  - delivered as unassembled.
+**Scope.** Simulated data support functional testing. Diagnostic performance on real samples has not been established. The software does not provide taxonomic classification or diagnosis.
 
-  The summary checks the total and records the accession and checksum of every reference used.
-- **Ready-made NCBI genomes.** `genein-builder catalogo porco` (pig) downloads the genome over HTTPS, verifies its md5
-  and builds the index. The catalog has pig, cattle, chicken, human (T2T or GRCh38), dog, horse, sheep and
-  UniVec_Core. Mitochondria get their own index and their own line in the summary.
-- **Fits the machine you have.** The index is split into parts by available memory. Memory and disk gates refuse before
-  starting, not halfway through.
-- **Faecal and swab samples.** A masked bacterial index (`--preservar`) keeps phage and virus reads that a plain index
-  would remove.
-- **A whole run at once.** `lote` finds the R1/R2 pairs in a folder and reads `SampleSheet.csv`; `tela` opens menus in
-  the terminal.
-- **Traceable.** `manifesto_execucao.json` and `resumo.json` record versions, command, references and counts.
-
-**What it does not do:** it does not identify viruses, classify them or make diagnoses. It does not trim adapters or
-filter by quality either; do that first, with fastp for example.
-
-### Installation
-
-See the [step-by-step installation guide](INSTALACAO.md) (in Portuguese) for help setting up WSL2.
-You can download the public release without a GitHub account.
-
-Run these commands in a Linux x86_64 terminal or in Ubuntu on WSL2.
-
-```bash
-cd ~
-git clone --branch genein-builder-1.1.1 https://github.com/AlexgrothViro/Gene-In-Builder.git genein-builder
-cd genein-builder
-./instalar.sh
-```
-
-The installer needs neither administrator rights nor conda. It downloads the official minimap2 2.28 and MEGAHIT 1.2.9
-binaries, checked by SHA-256, or uses conda if you already have it. It then creates the `genein-builder` command and
-runs `genein-builder conferir` to check the setup.
-
-If the installer asks to update `~/.bashrc`, press **Enter**. Open a new terminal and run
-`genein-builder --version`. You should see `genein-builder 1.1.1`.
-
-### Quick start
-
-```bash
-# bundled example (PCV2, 59 pairs)
-genein-builder run -1 ~/genein-builder/exemplos/pcv2_pequeno/R1.fq.gz -2 ~/genein-builder/exemplos/pcv2_pequeno/R2.fq.gz -o /tmp/example_out
-
-# your sample, with the host genome from NCBI
-genein-builder catalogo porco -t 4
-genein-builder run -1 R1.fq.gz -2 R2.fq.gz -o out --hospedeiro ~/genein_indices/porco -t 4
-
-# a whole sequencing run
-genein-builder lote --pasta run_folder/ -o run_out --hospedeiro ~/genein_indices/porco -t 4
-```
-
-Commands, options and messages are in Portuguese. `genein-builder COMMAND -h` lists the options. The full
-[manual](docs/manual.md) is in Portuguese.
-
-### Main outputs
-
-| File | Contents |
-|---|---|
-| `RESUMO.txt` | Read first: status, alerts, pairs removed per reference, what was produced, and a check that no pair was lost |
-| `fragmentos/fragmentos.fasta` | everything assembled at 50 bp or longer, contigs included |
-| `contigs.fasta` | assembled sequences of 200 bp or longer |
-| `nao_montadas_R1.fq.gz`, `_R2` | pairs that passed the filter but are not fully contained in the fragments |
-| `resumo.json`, `manifesto_execucao.json` | the same, machine-readable |
-
-### Validation status
-
-What has and has not been measured:
-
-- The program has been evaluated on **simulated data only**. It has not yet been validated on real samples with a
-  known answer.
-- The filter and fragment thresholds are design choices, not biological validation.
-- The 99% removal alert is a conventional threshold, not calibrated.
-- Whether Gene-In identifies more viruses with Builder output than without it has not been measured.
-
-### Citation and license
-
-If you use Gene-In Builder, cite it through [CITATION.cff](CITATION.cff) and record the version and commit of each run
-(`manifesto_execucao.json` holds both when the program comes from a git clone). Please also cite minimap2 (Li 2018,
-[10.1093/bioinformatics/bty191](https://doi.org/10.1093/bioinformatics/bty191)) and MEGAHIT (Li et al. 2015,
-[10.1093/bioinformatics/btv033](https://doi.org/10.1093/bioinformatics/btv033)).
-
-Released under the [MIT license](LICENSE). minimap2 (MIT) and MEGAHIT (GPL-3.0-or-later) are called as external
-programs and are not distributed with it.
+**Citation.** See [CITATION.cff](CITATION.cff) and the [dependency references](#citação-e-licença). Record the software version, source revision or archive checksum, parameters and reference identifiers.

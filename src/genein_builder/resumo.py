@@ -153,7 +153,9 @@ def _n(valor):
 
 
 def _parte(valor, total):
-    return f"{_n(valor)} ({100 * valor / total:.1f}%)".replace(".", ",") if total else _n(valor)
+    if not total:
+        return f"{_n(valor)}/{_n(total)} (percentual não se aplica)"
+    return f"{_n(valor)}/{_n(total)} ({100 * valor / total:.1f}%)".replace(".", ",")
 
 
 def explicar_sem_registros(le):
@@ -163,11 +165,12 @@ def explicar_sem_registros(le):
     if le["filtro"] and le["pares_filtrados"] == 0:
         por_indice = "; ".join(f"{e['motivo']} [{', '.join(e['indices'])}]: {_parte(e['pares_removidos'], total)}"
                                for e in le["filtro"] if e["pares_removidos"])
-        return (f"o filtro removeu todos os {_n(total)} pares ({por_indice}) e nada sobrou para montar. Confira se o "
-                "índice é o certo para esta amostra (o genoma do hospedeiro, nunca o do vírus procurado). Isso não "
-                "estabelece ausência de vírus.")
-    return ("nenhum contig ou fragmento foi montado com os pares que sobraram do filtro. Confira se o índice de "
-            "hospedeiro ou de bactérias é o certo para esta amostra; isso não estabelece ausência de vírus.")
+        return (f"o filtro removeu todos os {_n(total)} pares ({por_indice}). Não há pares para a montagem. "
+                "Confira a seleção das referências de filtragem. Isso não estabelece ausência de vírus.")
+    orientacao = ("Confira os índices de filtragem selecionados e os registros da execução."
+                  if le["filtro"] else "Nenhum filtro foi aplicado. Confira os arquivos de entrada e os registros da execução.")
+    return ("nenhum contig ou fragmento foi obtido. " + orientacao
+            + " Esse resultado não estabelece ausência de vírus.")
 
 
 def _mpb(bases):
@@ -186,10 +189,19 @@ def _faixas(contagens):
 def texto(r):
     """RESUMO.txt a partir do dicionário do resumo.json: um bloco por assunto, na ordem em que se lê."""
     le, fr = r["leituras"], r.get("fragmentos")
-    linhas = [f"Gene-In Builder {r['versao']}: resumo da execução", "", f"STATUS: {r.get('status', 'ok')}", "",
-              *_alertas(r.get("alertas")), *_leituras(le), *_referencias(r), *_material(le, fr), *_montagem(r, fr),
+    ferramentas = ", ".join(f"{k} {v}" for k, v in sorted(r.get("ferramentas", {}).items()))
+    linhas = [f"Gene-In Builder {r['versao']} — relatório de processamento", "",
+              f"STATUS: {r.get('status', 'não informado')}",
+              "O estado descreve a execução computacional. O Builder não identifica vírus nem estabelece diagnóstico.",
+              *_alertas(r.get("alertas")), "", "ENTRADA",
+              f"  pares de leituras: {_n(le['pares_entrada'])}",
+              f"  versões das dependências: {ferramentas or 'não registradas'}", "",
+              *_referencias(r), *_leituras(le), *_montagem(r, fr), *_material(le, fr),
               *_conferencia(r, le, fr), *_recursos(r.get("recursos")), *_arquivos(r["arquivos"]),
-              *(_uso(le) if r.get("contigs") is not None else [""])]
+              *(_uso(le) if r.get("contigs") is not None else [""]),
+              "RASTREABILIDADE",
+              "  Consulte resumo.json para as métricas e manifesto_execucao.json para a origem do código,",
+              "  o comando, as etapas, os horários e o commit, quando disponível.", ""]
     return "\n".join(linhas)
 
 
@@ -204,26 +216,29 @@ def _referencias(r):
     linhas += [linha for ref in refs for linha in descrever_referencia(ref)] or ["  nenhuma: sem filtro"]
     faixa = r.get("remocao_esperada")
     if faixa:
-        linhas.append(f"  remoção esperada para este tipo de amostra: {faixa[0]:g}–{faixa[1]:g}%")
+        linhas.append(f"  faixa de remoção informada pelo usuário: {faixa[0]:g}–{faixa[1]:g}%")
     controle = r.get("controle_negativo")
-    linhas.append(f"CONTROLE NEGATIVO: {controle}" if controle else "CONTROLE NEGATIVO: nenhum controle negativo declarado")
+    linhas.append(f"CONTROLE NEGATIVO: {controle} (declarado pelo usuário, sem avaliação automática)" if controle else "CONTROLE NEGATIVO: nenhum controle negativo declarado")
     return linhas + [""]
 
 
 def _leituras(le):
     """Pares de entrada, removidos por motivo, montados e não montados."""
     total = le["pares_entrada"]
-    linhas = ["LEITURAS (em pares)", f"  entrada: {_n(total)}"]
+    linhas = ["BALANÇO DE PARES DE LEITURAS (denominador: pares de entrada)", f"  entrada: {_n(total)}"]
     if not le["filtro"]:
         linhas.append("  filtro: desligado (nenhum índice de hospedeiro ou de contaminantes foi dado)")
     for etapa in le["filtro"]:
-        linhas.append(f"  removidos por alinhar a {etapa['motivo']}: {_parte(etapa['pares_removidos'], total)}"
+        linhas.append(f"  removidos por alinhamento a {etapa['motivo']}: {_parte(etapa['pares_removidos'], total)}"
                       f"   [{', '.join(etapa['indices'])}]")
+    subtotal = "retidos após filtragem" if le["filtro"] else "encaminhados à montagem sem filtragem"
     return linhas + [
-        f"  sobraram depois do filtro: {_parte(le['pares_filtrados'], total)}",
-        f"  com as duas leituras ponta a ponta (>= 98% comp, >= 95% id) em fragmentos.fasta (>= {RESTRITO} pb): "
+        f"  {subtotal}: {_parte(le['pares_filtrados'], total)}",
+        f"  classificados como montados: "
         f"{_parte(le['pares_montados'], total)}",
-        f"  não montados (todos os outros, entregues à parte): {_parte(le['pares_nao_montados'], total)}", ""]
+        f"  classificados como não montados: {_parte(le['pares_nao_montados'], total)}",
+        "  Critério de classificação dos pares após a filtragem: ambas as leituras devem alinhar",
+        f"  a fragmentos de pelo menos {RESTRITO} pb, com ≥ 98% do comprimento e ≥ 95% de identidade.", ""]
 
 
 def _material(le, fr):
@@ -231,26 +246,28 @@ def _material(le, fr):
     vol = volume_entregue(le, fr)
     if not vol:
         return []
-    linhas = ["MATERIAL PRODUZIDO (não implica ingestão completa no Gene-In)",
-              f"  queries: {_n(vol['queries'])} = {_n(vol['fragmentos'])} fragmentos (>= {RESTRITO} pb) + "
+    linhas = ["", "MATERIAL PRODUZIDO (volume de saída)",
+              f"  registros: {_n(vol['queries'])} = {_n(vol['fragmentos'])} fragmentos (>= {RESTRITO} pb) + "
               f"{_n(vol['leituras'])} leituras não montadas",
               f"  bases: {_mpb(vol['bases'])}, sendo {_mpb(vol['bases_fragmentos'])} em fragmentos e "
               f"{_mpb(vol['bases_leituras'])} nas leituras não montadas"]
     if vol["pct_bases"] is not None:
-        linhas.append(f"  a montagem recebeu {_n(vol['entrada_queries'])} leituras e {_mpb(vol['entrada_bases'])}: "
-                      f"a saída tem {_pct(vol['pct_queries'])} das queries e {_pct(vol['pct_bases'])} das bases")
+        linhas += [f"  razão de registros de saída por leitura de entrada na montagem: "
+                   f"{_n(vol['queries'])}/{_n(vol['entrada_queries'])} ({_pct(vol['pct_queries'])})",
+                   f"  razão de bases de saída por base de entrada na montagem: "
+                   f"{_n(vol['bases'])}/{_n(vol['entrada_bases'])} ({_pct(vol['pct_bases'])})",
+                   "  Essas razões descrevem volume computacional. Podem exceder 100% e não medem recuperação biológica."]
     if vol["leituras"]:
-        linhas += ["  parte da sequência pode aparecer nos dois arquivos: o par vai para nao_montadas quando as",
-                   "  duas leituras não alinham ponta a ponta a fragmentos.fasta, mesmo que a sequência já esteja",
-                   "  num fragmento. É a regra estrita, escolhida para não perder base viral."]
-    return linhas + [""]
+        linhas += ["  Atenção: parte da sequência pode aparecer nos dois arquivos. O par é mantido por inteiro",
+                   "  se uma das leituras não satisfaz o critério, mesmo quando há alinhamento parcial."]
+    return linhas
 
 
 def _montagem(r, fr):
     """Contigs >= 200 pb, fragmentos >= 50 pb e restritos."""
     co = r["contigs"]
     if co is None:
-        return ["MONTAGEM: não rodou (o filtro não deixou nenhum par para o MEGAHIT); nenhum produto foi gravado"]
+        return ["MONTAGEM: não executada. A filtragem removeu todos os pares de entrada."]
     linhas = [
         f"CONTIGS >= {MIN_CONTIG} pb (MEGAHIT {r['ferramentas']['megahit']} {' '.join(r['montagem']['argumentos'])}, fixo)",
         f"  total: {_n(co['total'])}   bases: {_n(co['bases'])}   maior: {_n(co['maior'])} pb",
@@ -271,14 +288,14 @@ def _conferencia(r, le, fr):
     """A conta fechada: pares de entrada = removidos + montados + não montados; registros = fragmentos + restritos."""
     removidos = sum(etapa["pares_removidos"] for etapa in le["filtro"])
     linhas = ["",
-              "CONFERÊNCIA (nada sai sem aparecer aqui)",
+              "CONFERÊNCIA DO BALANÇO",
               f"  pares: {_n(le['pares_entrada'])} de entrada = {_n(removidos)} removidos pelo filtro + "
               f"{_n(le['pares_montados'])} montados + {_n(le['pares_nao_montados'])} não montados"]
     if removidos:
         linhas.append("  os pares removidos pelo filtro não são regravados: continuam nos FASTQ de entrada")
     if le["pares_montados"]:
-        linhas.append("  os pares montados não vão para nao_montadas_*: a sequência deles está em fragmentos.fasta e as "
-                      + ("leituras, em filtradas_*" if le["filtro"] else "leituras, nos FASTQ de entrada"))
+        linhas.append("  pares classificados como montados não integram nao_montadas_*. Localização das "
+                      + ("leituras: filtradas_*" if le["filtro"] else "leituras: FASTQ de entrada"))
     if fr:
         n_restritos = (r.get("contigs_restritos") or {}).get("total", 0)
         linhas.append(f"  registros do MEGAHIT: {_n(fr['total'] + n_restritos)} = {_n(fr['total'])} em fragmentos.fasta + "
@@ -292,16 +309,16 @@ DESCRICOES_DOS_ARQUIVOS = dict(
     fragmentos=f"todos os registros montados >= {RESTRITO} pb (contigs + fragmentos curtos), com a cobertura de k-mers "
                "do MEGAHIT",
     restritos=f"fragmentos < {RESTRITO} pb (ESPECIFICIDADE_NAO_VALIDADA): não misture com fragmentos.fasta",
-    nao_montadas="pares que sobraram do filtro e não têm as duas leituras ponta a ponta em fragmentos.fasta",
-    filtradas="todos os pares que sobraram do filtro (entrada da montagem)",
+    nao_montadas="pares retidos que não atendem ao critério de alinhamento de ambas as leituras",
+    filtradas="todos os pares retidos após a filtragem (entrada da montagem)",
     manifesto="estado da execução, commit, versão, status e o rótulo dos fragmentos restritos",
     logs="mensagens do minimap2 e do MEGAHIT",
-    intermediarios="FASTA bruto, log e opções do MEGAHIT (o resto foi apagado porque todas as etapas terminaram bem)")
+    intermediarios="FASTA bruto, registro de execução e opções do MEGAHIT")
 
 
 def _arquivos(arq):
     """Uma linha por arquivo que existe nesta execução."""
-    linhas = ["", "ARQUIVOS"]
+    linhas = ["", "ARQUIVOS DE SAÍDA"]
     for chave, descricao in DESCRICOES_DOS_ARQUIVOS.items():
         if arq.get(chave):
             caminhos = arq[chave] if isinstance(arq[chave], list) else [arq[chave]]
@@ -310,18 +327,18 @@ def _arquivos(arq):
 
 
 def _uso(le):
-    """O que a saída é e o que ainda depende do consumidor."""
-    return ["",
-            f"COMPATIBILIDADE GENE-IN: há {_n(2 * le['pares_nao_montados'])} reads não montadas.",
-            "  Confira se a versão do Gene-In em uso consome também nao_montadas_R1/R2.fq.gz.",
-            "  Ingestão conjunta e integração ponta a ponta NÃO foram comprovadas.",
-            "",
-            "COMO USAR",
-            "  Este programa não identifica vírus. Produz fragmentos e pares não montados para análise externa.",
-            "  A entrega completa depende da compatibilidade do consumidor descrita acima; não suponha que",
-            "  classificar apenas os fragmentos equivale a aproveitar as reads não montadas.",
-            "  Sequência de cobertura < 2x foi montada com k-mers vistos uma só vez e pode conter erro de sequenciamento.",
-            ""]
+    linhas = ["", "INTERPRETAÇÃO E USO",
+              "  Os contigs já integram fragmentos.fasta. Somar os dois conjuntos duplica registros.",
+              "  A classificação de pares usa o alinhamento aos fragmentos após a montagem.",
+              "  Ela não comprova a participação de cada leitura na construção do contig.",
+              "  A cobertura de k-mers informada pelo MEGAHIT não equivale à profundidade por base.",
+              "  Cobertura de k-mers < 2× é um alerta, não uma confirmação de erro.",
+              "  A ausência de sequências montadas não demonstra ausência de um organismo.",
+              "  FASTA, FASTQ e TSV podem ser usados em análises independentes.",
+              "  A integração com o Gene-In é opcional. Verifique a compatibilidade da versão utilizada."]
+    if le["pares_nao_montados"]:
+        linhas.append("  Analisar apenas os fragmentos não inclui todas as leituras dos FASTQ de pares não montados.")
+    return linhas + [""]
 
 
 def _kb(valor):
@@ -337,7 +354,7 @@ def _portao(portao):
     if estado == "nao_aplicado":
         return "NÃO APLICADO (sem filtro)" if portao["motivo"].startswith("sem filtro") else f"NÃO APLICADO ({portao['motivo']})"
     if estado == "sem_medida":
-        return "sem medida da memória disponível nesta máquina; nada foi recusado"
+        return "memória disponível não medida. Execução autorizada sem essa estimativa"
     return f"passou (estimado {gb(portao['estimado_bytes'])}, disponível {gb(portao['disponivel_bytes'])})"
 
 
@@ -347,7 +364,7 @@ def _portao_filtro(portao):
     if estado == "nao_aplicado":
         return f"NÃO APLICADO ({portao.get('motivo') or 'sem filtro'})"
     if estado == "sem_medida":
-        return "sem medida da memória disponível nesta máquina; nada foi recusado"
+        return "memória disponível não medida. Execução autorizada sem essa estimativa"
     numeros = (f"estimado {gb(portao['estimado_bytes'])} para o maior índice, de {gb(portao['indice_bytes'])}; "
                f"disponível {gb(portao['disponivel_bytes'])}")
     if estado == "aviso":
@@ -367,23 +384,23 @@ def _recursos(rec):
                 for nome, kb in sorted(m["pico_por_ferramenta_kb"].items())]
     return ["",
             "RECURSOS: previsto e observado (as previsões são estimativas provisórias, não garantias)",
-            f"  disco previsto antes de começar: {gb(d['previsto_bytes'])} (havia {gb(d['livre_no_inicio_bytes'])} livres)",
-            f"  disco, maior tamanho visto na pasta de saída: {gb(d['pico_amostrado_bytes'])} em {_n(d['amostras'])} "
+            f"  disco previsto antes da execução: {gb(d['previsto_bytes'])} (havia {gb(d['livre_no_inicio_bytes'])} livres)",
+            f"  pico observado em disco: {gb(d['pico_amostrado_bytes'])} em {_n(d['amostras'])} "
             f"amostras (uma a cada {d['intervalo_amostragem_s']:g} s e no fim de cada etapa);",
             "    o pico real pode ter sido maior entre duas amostras",
-            f"  disco no fim: {gb(d['final_bytes'])} (antes de apagar os intermediários do MEGAHIT: "
+            f"  uso final em disco: {gb(d['final_bytes'])} (antes de apagar os intermediários do MEGAHIT: "
             f"{gb(d['antes_da_limpeza_bytes'])})",
             f"  memória prevista para a montagem: {gb(m['prevista_montagem_bytes'])} "
             "(modelo calibrado: sobrecarga fixa + bytes por base, com folga; a previsão NÃO é teto)",
-            *(externos or ["  memória observada, programas externos: nenhum rodou"]),
-            f"  memória observada, o próprio programa: {_kb(m['pico_programa_kb'])}",
+            *(externos or ["  memória observada, programas externos: nenhuma medição registrada"]),
+            f"  memória observada, Builder: {_kb(m['pico_programa_kb'])}",
             "    cada linha é o maior pico (ru_maxrss) entre as execuções daquele programa",
-            *(["    a do megahit é a que se compara com a memória prevista para a montagem"]
+            *(["    compare o pico do MEGAHIT com a estimativa de memória da montagem"]
               if "megahit" in m["pico_por_ferramenta_kb"] else []),
-            "    são picos de processos e momentos diferentes: não some um ao outro",
+            "    os picos correspondem a processos e momentos distintos e não devem ser somados",
             "    o valor de um programa externo nunca fica abaixo do que o próprio programa ocupava ao iniciá-lo (fork)",
-            f"  portão de memória do filtro: {_portao_filtro(m['portao_filtro'])}",
-            f"  portão de memória da montagem: {_portao(m['portao_montagem'])}"]
+            f"  verificação de memória do filtro: {_portao_filtro(m['portao_filtro'])}",
+            f"  verificação de memória da montagem: {_portao(m['portao_montagem'])}"]
 
 
 def gravar(saida, r):

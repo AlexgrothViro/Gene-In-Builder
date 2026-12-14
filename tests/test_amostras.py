@@ -151,7 +151,7 @@ def test_tudo_removido_pelo_filtro_diz_qual_indice():
     le = dict(pares_entrada=59, pares_filtrados=0, filtro=[dict(motivo="hospedeiro", indices=["/i/pcv2"],
                                                                  pares_removidos=59)])
     texto = lote.resumo.explicar_sem_registros(le)
-    assert "removeu todos os 59 pares" in texto and "hospedeiro [/i/pcv2]: 59 (100,0%)" in texto
+    assert "removeu todos os 59 pares" in texto and "hospedeiro [/i/pcv2]: 59/59 (100,0%)" in texto
 
 
 @pytest.mark.skipif(not (shutil.which("minimap2") and shutil.which("megahit")), reason="minimap2/MEGAHIT fora do PATH")

@@ -167,6 +167,22 @@ criar_comando() {   # criar_comando PASTA_DAS_FERRAMENTAS PYTHON PYTHONPATH_EXTR
     esac
 }
 
+atalho_windows() {
+    # Algumas versões do WSL tratam as aspas de -d como parte do nome.
+    # Só interpolar sem aspas os nomes simples, sem metacaracteres do CMD.
+    local abrir="$1" destino="$2" distro="${WSL_DISTRO_NAME:-}" selecao=""
+    if [[ "$distro" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]]; then
+        selecao="-d $distro "
+    elif [[ "$distro" =~ ^[A-Za-z0-9_][A-Za-z0-9_.\ -]*$ ]]; then
+        selecao="-d \"$distro\" "
+    elif [[ -n "$distro" ]]; then
+        echo "Não foi possível criar o atalho para esta distribuição. No Ubuntu, use genein-builder tela."
+        return
+    fi
+    printf '@echo off\r\n"%%SystemRoot%%\\System32\\wsl.exe" %s-e "%s"\r\n' "$selecao" "$abrir" > "$destino/Gene-In Builder.bat"
+    echo "Atalho na Área de Trabalho do Windows: Gene-In Builder.bat"
+}
+
 criar_atalhos() {
     local abrir="$DADOS/abrir-tela" desktop pasta_win
     passo "Criando o atalho Gene-In Builder"
@@ -185,9 +201,7 @@ criar_atalhos() {
             pasta_win="$("$ps" -NoProfile -Command '[Environment]::GetFolderPath("Desktop")' 2>/dev/null | tr -d '\r')" || true
         fi
         if [[ -n "$pasta_win" ]] && pasta_win="$(wslpath -u "$pasta_win" 2>/dev/null)" && [[ -d "$pasta_win" ]]; then
-            printf '@echo off\r\n"%%SystemRoot%%\\System32\\wsl.exe" %s-e "%s"\r\n' "${WSL_DISTRO_NAME:+-d \"$WSL_DISTRO_NAME\" }" "$abrir" \
-                > "$pasta_win/Gene-In Builder.bat"
-            echo "Atalho na Área de Trabalho do Windows: Gene-In Builder.bat"
+            atalho_windows "$abrir" "$pasta_win"
         else
             echo "Não achei a Área de Trabalho do Windows; abra pelo terminal com: genein-builder tela"
         fi
@@ -266,7 +280,7 @@ Instale-o pelo sistema ou rode ./instalar.sh --conda, que traz o próprio Python
     cat <<EOF
 
 Pronto. Em qualquer terminal novo (com ~/.local/bin no PATH; senão, use $COMANDO):
-  genein-builder tela        menus para montar uma amostra
+  genein-builder tela        interface de processamento e consulta de resultados
   genein-builder run -1 $REPO/exemplos/pcv2_pequeno/R1.fq.gz -2 $REPO/exemplos/pcv2_pequeno/R2.fq.gz -o ~/teste_builder
 Neste terminal, até abrir outro: $COMANDO tela
 EOF

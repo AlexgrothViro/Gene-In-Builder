@@ -1,4 +1,4 @@
-"""genein-builder: linha de comando.
+"""Gene-In Builder — processamento de leituras pareadas e montagem metagenômica de novo.
 
   genein-builder run -1 R1.fq.gz -2 R2.fq.gz -o SAIDA [--hospedeiro INDICE ...] [--contaminantes INDICE ...] [-t N]
                      [--sem-phix] [--controle-negativo TEXTO] [--remocao-esperada MIN,MAX] [--ignorar-memoria-montagem]
@@ -64,13 +64,13 @@ def _argumentos():
                     help="mostra a versão e sai")
     sub = ap.add_subparsers(dest="comando", required=True, metavar="COMANDO", parser_class=ArgumentosPT)
 
-    r = sub.add_parser("run", help="filtra, monta e entrega contigs, fragmentos (>= 50 pb) e pares não montados")
+    r = sub.add_parser("run", help="processa uma amostra e exporta sequências, tabelas e relatórios")
     r.add_argument("-1", "--r1", required=True, help="FASTQ R1 (gzip ou não)")
-    r.add_argument("-2", "--r2", required=True, help="FASTQ R2, com as mesmas leituras na mesma ordem")
+    r.add_argument("-2", "--r2", required=True, help="FASTQ R2, com as leituras correspondentes na mesma ordem de R1")
     r.add_argument("-o", "--saida", required=True, help="pasta de saída NOVA (não existente)")
     _opcoes_run(r)
 
-    lt = sub.add_parser("lote", help="acha os pares R1/R2 de uma pasta e roda o `run` em cada um, um por vez")
+    lt = sub.add_parser("lote", help="processa sequencialmente as amostras pareadas de uma pasta")
     lt.add_argument("--pasta", required=True, help="pasta com os FASTQ (e até duas subpastas); aceita C:\\... do Windows")
     lt.add_argument("-o", "--saida", help="pasta NOVA do lote; cada amostra vai para SAIDA/<nome>")
     lt.add_argument("--amostras", nargs="+", default=[], metavar="NOME",
@@ -78,7 +78,7 @@ def _argumentos():
     lt.add_argument("--juntar-lanes", action="store_true",
                     help="junta as lanes (L001, L002...) de cada amostra antes de montar; sem isso, cada lane é "
                          "uma amostra")
-    lt.add_argument("--listar", action="store_true", help="só mostra as amostras achadas, sem rodar nada")
+    lt.add_argument("--listar", action="store_true", help="lista as amostras sem processá-las")
     _opcoes_run(lt)
 
     i = sub.add_parser("indice", help="cria o índice de um genoma para --hospedeiro ou --contaminantes")
@@ -88,11 +88,11 @@ def _argumentos():
 
     c = sub.add_parser("catalogo", help="lista os genomas do catálogo; com um NOME, baixa do NCBI (md5 conferido) e "
                                         "cria o índice")
-    c.add_argument("nome", nargs="?", help="genoma do catálogo (sem nome: lista)")
+    c.add_argument("nome", nargs="?", help="referência do catálogo (ex.: suino). Omita o nome para listar")
     c.add_argument("-o", "--saida", help="pasta NOVA do índice (padrão: ~/genein_indices/NOME)")
     c.add_argument("--sem-mito", action="store_true",
                    help="não cria o índice próprio da mitocôndria (por padrão ela entra: da montagem, ou o RefSeq "
-                        "curado no humano e no porco)")
+                        "curado para humano e suíno)")
     _opcoes_indice(c)
 
     sub.add_parser("tela", help="abre menus no terminal, sem decorar comandos: montar uma amostra ou uma pasta inteira, "
@@ -119,14 +119,14 @@ def _opcoes_indice(i):
 def _opcoes_run(r):
     r.add_argument("--hospedeiro", nargs="+", default=[], metavar="INDICE",
                    help="índice(s) do hospedeiro: pasta do `indice` ou arquivos .mmi feitos com `minimap2 -x sr`; "
-                        "sem isso, não há filtro")
+                        "a omissão desativa apenas a filtragem por hospedeiro")
     r.add_argument("--contaminantes", nargs="+", default=[], metavar="INDICE",
                    help="índice(s) de outras sequências a remover (UniVec, rRNA, bactérias). O PhiX já vem embutido. "
                         "Para bactérias, crie o índice com `indice --preservar` para não remover fagos junto")
     r.add_argument("--sem-phix", action="store_true",
                    help="não remove o PhiX (que vem embutido e é removido por padrão); use em estudos de Microviridae")
     r.add_argument("--controle-negativo", metavar="TEXTO",
-                   help="o controle negativo desta corrida (nome ou pasta), declarado no RESUMO; sem ele, o RESUMO diz "
+                   help="identificação do controle, sem avaliação automática. Quando ausente, o relatório indica "
                         "'nenhum controle negativo declarado'")
     r.add_argument("--remocao-esperada", metavar="MIN,MAX",
                    help="faixa de remoção esperada para o tipo de amostra, em %% (ex.: 80,99); fora dela, alerta")

@@ -99,7 +99,7 @@ def test_run_com_hospedeiro_em_partes(amostra):
     assert linhas_frag[0] == "fragmento\tcomprimento\tcobertura_kmers\tfaixa\tcobertura_baixa"
     assert len(linhas_frag) == 1 + r["fragmentos"]["total"]
     texto = (saida / "RESUMO.txt").read_text()
-    assert "removidos por alinhar a hospedeiro: 300 (49,0%)" in texto and "não identifica vírus" in texto
+    assert "removidos por alinhamento a hospedeiro: 300/612 (49,0%)" in texto and "não identifica vírus" in texto
     assert "acesso GCF_000819615.1" in texto and "nenhum controle negativo declarado" in texto
     origem = json.loads((amostra / "idx" / "indices.json").read_text())["origem"]
     assert origem["fasta"] == "hospedeiro.fna" and f"sha256 {origem['sha256']}" in texto
@@ -129,7 +129,7 @@ def test_phix_por_padrao_tem_porcentagem_propria(amostra):
     assert [(e["motivo"], e["pares_removidos"]) for e in le["filtro"]] == [("PhiX", 40)]
     assert not any(n.startswith("phix") for n in _nomes(saida / "filtradas_R1.fq.gz"))
     texto = (saida / "RESUMO.txt").read_text()
-    assert "removidos por alinhar a PhiX: 40 (6,1%)" in texto and "md5 f5d1109dd4fb01f4cd70570c8c9dbef4" in texto
+    assert "removidos por alinhamento a PhiX: 40/652 (6,1%)" in texto and "md5 f5d1109dd4fb01f4cd70570c8c9dbef4" in texto
 
 
 def test_run_em_que_o_filtro_remove_tudo(amostra):
@@ -149,7 +149,7 @@ def test_run_em_que_o_filtro_remove_tudo(amostra):
     r = json.loads((saida / "resumo.json").read_text())             # o RESUMO é gravado também na falha
     assert r["status"] == "falhou" and r["contigs"] is None and r["leituras"]["pares_entrada"] == 300
     texto = (saida / "RESUMO.txt").read_text()
-    assert "STATUS: falhou" in texto and "removeu todos os 300 pares" in texto and "MONTAGEM: não rodou" in texto
+    assert "STATUS: falhou" in texto and "removeu todos os 300 pares" in texto and "MONTAGEM: não executada" in texto
     assert "pares: 300 de entrada = 300 removidos pelo filtro + 0 montados + 0 não montados" in texto
 
 
