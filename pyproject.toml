@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "genein-builder"
+version = "1.1.1"
+description = "Prepara leituras Illumina pareadas: filtro opcional, montagem, fragmentos e pares nao montados"
+# Forma da PEP 621, aceita pelo setuptools >= 61 (o 68.1.2 do Ubuntu 24.04 também, em --no-build-isolation). O
+# setuptools >= 77 avisa que a tabela está obsoleta (fim do suporte anunciado para 2027-02-18) e acha o LICENSE
+# sozinho; a forma SPDX (`license = "MIT"` + `license-files`) só é aceita a partir do 77.
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.4"]
+
+[project.scripts]
+genein-builder = "genein_builder.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+genein_builder = ["dados/*"]   # o PhiX embutido
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]   # `python3 -m pytest` funciona também sem `pip install` (instalação sem conda)

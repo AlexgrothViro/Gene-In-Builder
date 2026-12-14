@@ -1,0 +1,3 @@
+include CHANGELOG.md CITATION.cff CODE_OF_CONDUCT.md CONTRIBUTING.md INSTALACAO.md SECURITY.md
+include environment.yml instalar.sh
+recursive-include docs *.md
